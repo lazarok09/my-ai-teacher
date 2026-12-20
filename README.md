@@ -10,20 +10,34 @@ Estudos controlados (RCTs) mostram um contraste duro:
 
 Este repositório consolida o que **sobreviveu** à revisão de papers (2001–2026) **e** a duas auditorias adversariais implacáveis ([docs/RESEARCH_SYNTHESIS.md](docs/RESEARCH_SYNTHESIS.md) e [docs/RED_TEAM_DECISIONS.md](docs/RED_TEAM_DECISIONS.md)).
 
-## Arquitetura (4 peças enxutas)
+## Por que "DESIRA"? O que sobreviveu de Bjork & Bjork até 2026
 
-1. **Currículo Ancorado (Fase 0):** antes de ensinar qualquer tema do zero, o tutor ancora o grafo de pré-requisitos (DAG) em **≥2 fontes autoritativas** (`facts` table), com validação determinística de ciclos/órfãos.
-2. **Tutor no CLI com andaime que desaparece (*fading*):**
-   - Conceito novo (iniciante) → **I-PS**: mapa mental curto → exemplo resolvido → **1 pergunta verificada de autoexplicação** (desliga após 2 acertos, respeitando *Expertise Reversal*).
-   - **Productive Failure (PS-I)** apenas quando pré-requisitos já estão dominados e o conceito é contraintuitivo (máx. 2 turnos).
-   - **Casos Contrastantes** sob demanda em pares clássicos de confusão.
-   - **Critic via subagente** (no mesmo nível do modelo, nunca modelo mais fraco) **apenas nas fronteiras**: auditoria do currículo e fechamento de módulo.
-3. **Banco único local (`SQLite` WAL) com 2 trilhas matematicamente separadas:**
-   - **Trilha A (`cards` + FSRS-5 puro):** cards atômicos *fixos* (<10 min/dia) para preservar a matemática estacionária de Dificuldade ($D$), Estabilidade ($S$) e Recuperabilidade ($R$).
-   - **Trilha B (`attempts` + `quiz_items`):** prática construtiva (código, explicação aberta, transferência) e interleaving seletivo apenas entre conceitos já adquiridos e confundíveis — falhar aqui sinaliza revisão sem corromper o FSRS.
-4. **UI Web Local (`127.0.0.1`):**
-   - Servidor Python stdlib zero-dependência que lê/grava direto no SQLite (sem export/import manual de JSON).
-   - **Trilha A (Revisão FSRS)** + **Trilha B (Quiz diagnóstico)**: padrão de **3 opções** (Rodriguez 2005) ou **5 opções** no modo literal de prova (`exam_enem`), **3 botões de confiança (`Chute / Dúvida / Certeza`)** e **feedback refutacional imediato** após cada item (combatendo o *Negative Testing Effect* de Roediger & Marsh 2005 e a recaída de Butler et al. 2011).
+O nome homenageia o conceito de ***Desirable Difficulties*** (Robert & Elizabeth Bjork), mas **sem compra cega** da formulação dos anos 1990. Até 2026, a literatura separou claramente o que resistiu à replicação do que foi descartado ou podado — e o `desira` implementa **apenas o que sobreviveu**:
+
+- **O que sobreviveu forte:**
+  - **Recuperação ativa (*Testing Effect*):** meta-análise em sala de aula real com 222 estudos e **48.478 alunos** confirmou **$g = 0.499$** (Yang et al., 2021).
+  - **Pré-teste (*Pretesting Effect*):** meta-análise recente ($k = 97$) confirmou **$g = 0.54$** no conteúdo alvo — porém efeito praticamente nulo (**$g = 0.04$**, $k = 91$) para conteúdo *não* pré-testado (St. Hilaire, Chan & Ahn, 2024): funciona como foco cirúrgico de atenção, não como ganho difuso.
+  - **Espaçamento e a distinção *Performance vs. Learning*:** Soderstrom & Bjork (2015) e Bjork, Dunlosky & Kornell (2013) explicam diretamente por que fluência em chat com LLM gera ilusão de competência (evidenciada em Bastani et al., 2025).
+- **O que falhou ou foi limitado até 2026 (e por isso cortamos ou restringimos no `desira`):**
+  - **"Dificuldade = bom" / disfluência perceptual (ex.: *Sans Forgetica*):** fracassou em replicações independentes (Taylor et al., 2020) — atrito superficial atrapalha; só ajuda esforço que gera processamento semântico/construtivo.
+  - **Conflito com Teoria da Carga Cognitiva (Sweller):** para iniciantes sem esquema prévio em conteúdo complexo, dificuldades "desejáveis" viram sobrecarga indesejável (Ashman, Kalyuga & Sweller, 2020). Por isso o padrão para conceito novo no `desira` é **I-PS** (exemplo resolvido + autoexplicação com *fade-out*), nunca tentativa cega.
+  - **Interleaving universal:** encolheu para $g = 0.42$ geral e **reverte para negativo em vocabulário ($g = -0.39$)** (Brunmair & Richter, 2019) — restrito no `desira` a conceitos já vistos e confundíveis entre si.
+  - ***New Theory of Disuse* (1992) como modelo formal:** útil como intuição conceitual (*Storage* vs. *Retrieval Strength*), mas criticada por ser verbal e quase infalseável na premissa de armazenamento estritamente não-decrescente. Como motor matemático real de agendamento, o `desira` usa **FSRS-5 (DSR)** (Ye, Su & Cao, 2022).
+
+## Arquitetura (4 peças)
+
+1. **Currículo ancorado (Fase 0):** antes de ensinar um tema do zero, o tutor monta o grafo de pré-requisitos (DAG) a partir de pelo menos duas fontes autoritativas registradas na tabela `facts`. Um validador determinístico bloqueia ciclos e pré-requisitos órfãos antes da primeira aula.
+2. **Tutor no CLI com apoio gradual:**
+   - Para conceitos novos, o fluxo padrão é I-PS: uma visão geral em três frases, um exemplo resolvido concreto e uma pergunta curta de autoexplicação verificada na hora. Depois de dois acertos seguidos, a pergunta de autoexplicação é desligada para evitar sobrecarga em quem já pegou o jeito (*Expertise Reversal*).
+   - O modo *Productive Failure* (tentar resolver antes da teoria) só entra quando os pré-requisitos já foram dominados e o conceito é contraintuitivo, limitado a dois turnos.
+   - Casos contrastantes aparecem sob demanda apenas em pares clássicos de confusão.
+   - A revisão crítica por subagente usa sempre um modelo do mesmo nível (nunca um modelo mais fraco) e roda só em dois momentos: auditoria do currículo e fechamento de módulo.
+3. **Banco local em SQLite (WAL) com duas trilhas separadas:**
+   - **Trilha A (`cards` + FSRS-5):** guarda cards atômicos fixos para revisões rápidas de até 10 minutos por dia. Manter os itens fixos preserva a matemática de dificuldade ($D$), estabilidade ($S$) e recuperabilidade ($R$) do FSRS-5.
+   - **Trilha B (`attempts` + `quiz_items`):** concentra a prática construtiva (código, explicação aberta e transferência) e a intercalação seletiva apenas entre conceitos já vistos que costumam se confundir. Erros aqui marcam o conceito para revisão, sem alterar as curvas do FSRS-5.
+4. **Interface web local (`127.0.0.1`):**
+   - Roda em um servidor Python feito só com a biblioteca padrão, sem dependências externas, lendo e gravando direto no SQLite (sem exportar nem importar JSON manualmente).
+   - Reúne a revisão FSRS (Trilha A) e o quiz diagnóstico (Trilha B). O quiz usa três alternativas por padrão (Rodriguez, 2005) e cinco apenas no modo de prova (`exam_enem`). Antes do gabarito, pede um nível de confiança (`Chute`, `Dúvida` ou `Certeza`) e exibe uma refutação imediata após cada item para neutralizar o *Negative Testing Effect* (Roediger & Marsh, 2005) e agendar re-teste curto em erros de alta confiança (Butler, Fazio & Marsh, 2011).
 
 ## Quickstart
 
@@ -98,6 +112,12 @@ Todas as referências empíricas que fundamentam o projeto — incluindo os estu
 
 - BISRA, Kiran *et al*. Inducing self-explanation: a meta-analysis. **Educational Psychology Review**, v. 30, n. 3, p. 703-725, 2018. Disponível em: <https://doi.org/10.1007/s10648-018-9434-x>. Acesso em: 19 dez. 2026.
 
+- BJORK, Elizabeth Ligon; BJORK, Robert A. Making things hard on yourself, but in a good way: creating desirable difficulties to enhance learning. In: GERNSBACHER, Morton Ann *et al*. (org.). **Psychology and the real world**: essays illustrating fundamental contributions to society. New York: Worth Publishers, 2011. p. 56-64.
+
+- BJORK, Robert A.; BJORK, Elizabeth Ligon. A new theory of disuse and an old theory of stimulus fluctuation. In: HEALY, Alice F.; KOSSLYN, Stephen M.; SHIFFRIN, Richard M. (org.). **From learning processes to cognitive processes**: essays in honor of William K. Estes. Hillsdale: Erlbaum, 1992. v. 2, p. 35-67.
+
+- BJORK, Robert A.; DUNLOSKY, John; KORNELL, Nate. Self-regulated learning: beliefs, techniques, and illusions. **Annual Review of Psychology**, v. 64, p. 417-444, 2013. Disponível em: <https://doi.org/10.1146/annurev-psych-113011-143823>. Acesso em: 20 dez. 2026.
+
 - BRUNMAIR, Matthias; RICHTER, Tobias. Similarity matters: a meta-analysis of interleaved learning and its moderators. **Psychological Bulletin**, v. 145, n. 11, p. 1029-1052, 2019. Disponível em: <https://doi.org/10.1037/bul0000209>. Acesso em: 19 dez. 2026.
 
 - BUTLER, Andrew C.; FAZIO, Lisa K.; MARSH, Elizabeth J. The hypercorrection effect persists over a week, but high-confidence errors return. **Psychonomic Bulletin & Review**, v. 18, n. 6, p. 1238-1244, 2011. Disponível em: <https://doi.org/10.3758/s13423-011-0173-y>. Acesso em: 19 dez. 2026.
@@ -128,6 +148,8 @@ Todas as referências empíricas que fundamentam o projeto — incluindo os estu
 
 - KIRSCHNER, Paul A.; SWELLER, John; CLARK, Richard E. Why minimal guidance during instruction does not work: an analysis of the failure of constructivist, discovery, problem-based, experiential, and inquiry-based teaching. **Educational Psychologist**, v. 41, n. 2, p. 75-86, 2006. Disponível em: <https://doi.org/10.1207/s15326985ep4102_1>. Acesso em: 19 dez. 2026.
 
+- KORNELL, Nate; HAYS, Matthew Jensen; BJORK, Robert A. Unsuccessful retrieval attempts enhance subsequent learning. **Journal of Experimental Psychology: Learning, Memory, and Cognition**, v. 35, n. 4, p. 989-998, 2009. Disponível em: <https://doi.org/10.1037/a0015729>. Acesso em: 20 dez. 2026.
+
 - LEARNLM TEAM (Google). LearnLM: improving Gemini for learning. **arXiv**, 2024. Disponível em: <https://arxiv.org/abs/2412.16429>. Acesso em: 19 dez. 2026.
 
 - LEARNLM TEAM (Google). Towards responsible development of generative AI for education: an evaluation-driven approach. **arXiv**, 2024. Disponível em: <https://arxiv.org/abs/2407.12687>. Acesso em: 19 dez. 2026.
@@ -154,9 +176,17 @@ Todas as referências empíricas que fundamentam o projeto — incluindo os estu
 
 - SINHA, Tanmay; KAPUR, Manu. When problem solving followed by instruction works: evidence for productive failure. **Review of Educational Research**, v. 91, n. 5, p. 761-798, 2021. Disponível em: <https://doi.org/10.3102/00346543211019105>. Acesso em: 19 dez. 2026.
 
+- SODERSTROM, Nicholas C.; BJORK, Robert A. Learning versus performance: an integrative review. **Perspectives on Psychological Science**, v. 10, n. 2, p. 176-199, 2015. Disponível em: <https://doi.org/10.1177/1745691615569000>. Acesso em: 20 dez. 2026.
+
+- ST HILAIRE, Kyle J.; CHAN, Jason C. K.; AHN, Dahwi. Guessing as a learning intervention: a meta-analytic review of the prequestion effect. **Psychonomic Bulletin & Review**, v. 31, n. 2, p. 411-441, 2024. Disponível em: <https://doi.org/10.3758/s13423-023-02353-8>. Acesso em: 20 dez. 2026.
+
+- TAYLOR, Andrea *et al*. Disfluent difficulties are not desirable difficulties: the (lack of) effect of Sans Forgetica on memory. **Memory**, v. 28, n. 8, p. 957-967, 2020. Disponível em: <https://doi.org/10.1080/09658211.2020.1797096>. Acesso em: 20 dez. 2026.
+
 - VANLEHN, Kurt. The relative effectiveness of human tutoring, intelligent tutoring systems, and other tutoring systems. **Educational Psychologist**, v. 46, n. 4, p. 197-221, 2011. Disponível em: <https://doi.org/10.1080/00461520.2011.611369>. Acesso em: 19 dez. 2026.
 
 - WANG, Rose E. *et al*. Tutor CoPilot: a human-AI approach for scaling real-time expertise. **arXiv**, 2024. Disponível em: <https://arxiv.org/abs/2410.03017>. Acesso em: 19 dez. 2026.
+
+- YANG, Chunliang *et al*. Testing (quizzing) boosts classroom learning: a systematic and meta-analytic review. **Psychological Bulletin**, v. 147, n. 4, p. 399-435, 2021. Disponível em: <https://doi.org/10.1037/bul0000309>. Acesso em: 20 dez. 2026.
 
 - YASIR, Tahreem *et al*. When verification hurts: asymmetric effects of multi-agent feedback in logic proof tutoring. **arXiv**, 2026. Disponível em: <https://arxiv.org/abs/2603.27076>. Acesso em: 19 dez. 2026.
 
