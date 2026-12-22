@@ -13,8 +13,9 @@ description: >-
 
 Follow this workflow strictly whenever the user wants to study, learn a topic from scratch, review due cards, or take a diagnostic quiz.
 
-All persistent state lives in one local SQLite database accessed through the CLI wrapper:
-`desira` (or `./scripts/desira` relative to this skill directory).
+All persistent state lives in one local SQLite database accessed through either:
+- the CLI wrapper `desira` (or `./scripts/desira` relative to this skill directory), OR
+- the zero-dependency local MCP server (`desira mcp`, registered in `plugin/antigravity/mcp_config.json`) exposing `desira_status`, `desira_open`, `desira_init_topic`, `desira_add_fact`, `desira_add_concept`, `desira_validate_dag`, `desira_concept_detail`, `desira_save_lesson`, `desira_save_quiz_item`, `desira_add_card`, `desira_due_cards`, `desira_review_card`, `desira_log_attempt`, `desira_promote_concept`, `desira_chat_history`, and `desira_reply_chat`.
 
 ---
 
@@ -36,8 +37,8 @@ Never invent a syllabus purely from parametric memory.
 2. Register the topic and sources:
    - `desira init-topic --slug <slug> --title "<Title>" --mode <technical|general|exam_enem>`
    - `desira add-fact --topic <slug> --source "<Source>" --claim "<Key scope/fact>" --url "<URL>"` (minimum 2 distinct sources).
-3. Decompose the topic into 8–20 atomic concepts (`add-concept`), setting `--prereq` edges and tagging `--confusable-group` **only** for genuinely confusable concept pairs (e.g., `async_vs_threads`, `cov_vs_corr`).
-4. Run `desira validate-dag --topic <slug>` and fix any error.
+3. Decompose the topic into 8–20 atomic concepts (`add-concept`), setting `--prereq` edges, tagging `--confusable-group` **only** for genuinely confusable concept pairs (e.g., `async_vs_threads`, `cov_vs_corr`), and adding `--counterintuitive` **only** where selective Productive Failure (PS-I) applies once prerequisites are mastered.
+4. Run `desira validate-dag --topic <slug>` and fix any error. (Lessons, tutor chat, quizzes, cards, and promotion are deterministically blocked until ≥2 distinct grounded sources and an acyclic DAG exist.)
 5. **Boundary Critic #1 (Curriculum Audit):** Spawn ONE fresh read-only subagent using the **same model tier** (**never** a weaker model) to audit the DAG against the retrieved sources for inverted prerequisites, missing stepping stones, or ghost concepts. (If the active harness does not support subagents, perform an explicit separate audit checklist pass against [references/rubrics.md](./references/rubrics.md).)
 6. Show the approved DAG to the user and confirm the starting node.
 
@@ -82,7 +83,9 @@ Strictly preserve the mathematical separation between Track A and Track B:
 - **Track A (FSRS-5 Core — Stationary Atomic Cards):**
   - Only after a concept reaches `transfer_1` or `mastered`, add **2–4 fixed, atomic recall cards** via `desira add-card`.
   - Never mutate FSRS state from chat turns or dynamic transfer problems.
+- **Web Classroom Structured Lessons (`SPEC-006`):**
+  - Persist each concept's I-PS lesson via `desira save-lesson` (or `desira_save_lesson` over MCP) and open the localhost classroom via `desira serve --port 8765` (or `desira_open` over MCP) so learners can read the Mental Model, Worked Example, Contrastive Note, and chat live with the Antigravity Tutor alongside Track B quizzes and Track A FSRS reviews.
 - **Track B (Refutational Quizzes & Selective Interleaving):**
   - Read [references/quiz-guidelines.md](./references/quiz-guidelines.md) before authoring any quiz item.
-  - Add validated items via `desira add-quiz-item` (3 options default; 5 options **only** in `exam_enem` mode; explicit immediate refutation required for every distractor).
-  - Launch the local web interface with `desira serve --port 8765` (binds strictly to `127.0.0.1` and writes directly to SQLite).
+  - Add validated items via `desira add-quiz-item` / `desira_save_quiz_item` (3 options default; 5 options **only** in `exam_enem` mode; explicit immediate refutation required for every distractor).
+  - Launch the local web interface with `desira serve --port 8765` (binds strictly to `127.0.0.1`, enforces CSRF checks on `POST`, and writes directly to SQLite).

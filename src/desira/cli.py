@@ -7,8 +7,10 @@ import json
 import sys
 from typing import Any
 
+from desira import __version__
 from desira.db import TutorDB
 from desira.gate import ValidationError, validate_concept_promotion, validate_dag
+from desira.mcp_server import serve_stdio
 from desira.server import create_server
 
 
@@ -21,6 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="desira",
         description="Evidence-based personal learning engine (SQLite + FSRS-5 + Refutational Quiz).",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--db", default=None, help="Override SQLite database path.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -44,6 +47,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--title", required=True)
     p.add_argument("--prereq", action="append", default=[])
     p.add_argument("--confusable-group", default="")
+    p.add_argument(
+        "--counterintuitive",
+        action="store_true",
+        help="Mark concept eligible for selective Productive Failure (PS-I) once prerequisites are mastered.",
+    )
 
     # validate-dag
     p = sub.add_parser("validate-dag", help="Validate >=2 grounded sources and acyclic prerequisite DAG.")
@@ -95,8 +103,41 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--exam-mode", choices=["standard", "exam_enem"], default=None)
     p.add_argument("--interleaved-tag", default="")
 
+    # save-lesson
+    p = sub.add_parser("save-lesson", help="Save or update a structured I-PS lesson for the Web Classroom.")
+    p.add_argument("--topic", required=True)
+    p.add_argument("--concept", required=True)
+    p.add_argument("--mental-map", required=True)
+    p.add_argument("--example-title", required=True)
+    p.add_argument("--example-code", default="")
+    p.add_argument("--example-walkthrough", default="")
+    p.add_argument("--self-explain", required=True)
+    p.add_argument("--practice", default="")
+    p.add_argument("--contrastive", default="")
+
     # status
     sub.add_parser("status", help="Show global study dashboard summary.")
+
+    # search (FTS5)
+    p = sub.add_parser("search", help="Full-text search across facts, lessons, chat, and attempts (FTS5).")
+    p.add_argument("query", help="Search query text.")
+    p.add_argument("--topic", default=None)
+    p.add_argument("--concept", default=None)
+    p.add_argument("--type", dest="types", action="append", choices=["fact", "lesson", "chat", "attempt"], default=None)
+    p.add_argument("--failed-only", action="store_true", help="Restrict results to failed Track B attempts.")
+    p.add_argument("--limit", type=int, default=20)
+
+    # prereq-chain (Recursive CTE)
+    p = sub.add_parser("prereq-chain", help="Show transitive prerequisite chain and blocked dependents for a concept.")
+    p.add_argument("--topic", required=True)
+    p.add_argument("--concept", required=True)
+
+    # next-concept (Recursive CTE)
+    p = sub.add_parser("next-concept", help="List unseen/mapped concepts whose prerequisites are all satisfied.")
+    p.add_argument("--topic", required=True)
+
+    # mcp
+    sub.add_parser("mcp", help="Run zero-dependency JSON-RPC 2.0 MCP server over stdio.")
 
     # serve
     p = sub.add_parser("serve", help="Start the localhost web UI (127.0.0.1 only).")
@@ -124,6 +165,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.title,
                     prereqs=args.prereq,
                     confusable_group=args.confusable_group,
+                    counterintuitive=args.counterintuitive,
                 )
             )
         elif cmd == "validate-dag":
@@ -172,8 +214,53 @@ def main(argv: list[str] | None = None) -> int:
                 interleaved_tag=args.interleaved_tag,
             )
             _emit({"quiz_item_id": qid})
+        elif cmd == "save-lesson":
+            lesson = db.save_lesson(
+                topic_slug=args.topic,
+                concept_slug=args.concept,
+                mental_map=args.mental_map,
+                worked_example_title=args.example_title,
+                worked_example_code=args.example_code,
+                worked_example_walkthrough=args.example_walkthrough,
+                self_explain_prompt=args.self_explain,
+                practice_prompt=args.practice,
+                contrastive_note=args.contrastive,
+            )
+            _emit({"ok": True, "lesson": lesson})
         elif cmd == "status":
             _emit(db.status_summary())
+        elif cmd == "search":
+            _emit(
+                {
+                    "query": args.query,
+                    "results": db.search(
+                        args.query,
+                        topic_slug=args.topic,
+                        concept_slug=args.concept,
+                        types=args.types,
+                        failed_only=args.failed_only,
+                        limit=args.limit,
+                    ),
+                }
+            )
+        elif cmd == "prereq-chain":
+            _emit(
+                {
+                    "topic_slug": args.topic,
+                    "concept_slug": args.concept,
+                    "prereq_chain": db.prerequisite_chain(args.topic, args.concept),
+                    "blocked_dependents": db.blocked_dependents(args.topic, args.concept),
+                }
+            )
+        elif cmd == "next-concept":
+            _emit(
+                {
+                    "topic_slug": args.topic,
+                    "concepts": db.next_unlocked_concepts(args.topic),
+                }
+            )
+        elif cmd == "mcp":
+            return serve_stdio(db)
         elif cmd == "serve":
             server = create_server(db, host="127.0.0.1", port=args.port)
             host, port = server.server_address

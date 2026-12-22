@@ -1,7 +1,8 @@
+import math
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from desira.fsrs import CardState, Rating, retrievability, review_card
+from desira.fsrs import CardState, DEFAULT_WEIGHTS, Rating, retrievability, review_card
 
 
 class TestFSRS5(unittest.TestCase):
@@ -17,8 +18,11 @@ class TestFSRS5(unittest.TestCase):
         self.assertLess(r_again.stability, r_hard.stability)
         self.assertLess(r_hard.stability, r_good.stability)
         self.assertLess(r_good.stability, r_easy.stability)
-        self.assertEqual(r_again.lapses, 1)
+        # Rating Again on a brand-new card keeps it in initial learning (lapses=0)
+        self.assertEqual(r_again.lapses, 0)
+        self.assertEqual(r_again.state, "learning")
         self.assertEqual(r_good.lapses, 0)
+        self.assertEqual(r_good.state, "review")
         self.assertGreaterEqual(r_good.due_at, now + timedelta(days=1))
 
     def test_stability_grows_across_successful_spaced_reviews(self) -> None:
@@ -73,6 +77,42 @@ class TestFSRS5(unittest.TestCase):
     def test_invalid_rating_raises_value_error(self) -> None:
         with self.assertRaises(ValueError):
             review_card(CardState(), 5, datetime(2026, 12, 1, tzinfo=timezone.utc))
+
+    def test_same_day_again_uses_short_term_stability_formula(self) -> None:
+        t0 = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        # Learning card rated Again again 10 minutes later stays in learning (lapses=0)
+        s0 = review_card(CardState(), Rating.AGAIN, t0)
+        s1 = review_card(s0, Rating.AGAIN, t0 + timedelta(minutes=10))
+        expected_s1 = round(
+            s0.stability * math.exp(DEFAULT_WEIGHTS[17] * (1 - 3 + DEFAULT_WEIGHTS[18])),
+            6,
+        )
+        self.assertAlmostEqual(s1.stability, expected_s1, places=5)
+        self.assertEqual(s1.lapses, 0)
+        self.assertEqual(s1.state, "learning")
+
+        # Review card rated Again same day DOES count a lapse and uses short-term formula
+        rev = review_card(CardState(), Rating.GOOD, t0)
+        rev_again = review_card(rev, Rating.AGAIN, t0 + timedelta(hours=2))
+        expected_rev_s = round(
+            rev.stability * math.exp(DEFAULT_WEIGHTS[17] * (1 - 3 + DEFAULT_WEIGHTS[18])),
+            6,
+        )
+        self.assertAlmostEqual(rev_again.stability, expected_rev_s, places=5)
+        self.assertEqual(rev_again.lapses, 1)
+        self.assertEqual(rev_again.state, "relearning")
+
+    def test_fsrs5_numerical_reference_parity(self) -> None:
+        t0 = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        w = DEFAULT_WEIGHTS
+        c1 = review_card(CardState(), Rating.GOOD, t0)
+        # S0(Good) = w[2], D0(Good) = w[4] - exp(w[5]*2) + 1
+        self.assertAlmostEqual(c1.stability, w[2], places=5)
+        self.assertAlmostEqual(c1.difficulty, w[4] - math.exp(w[5] * 2) + 1.0, places=5)
+
+        # Same-day Good enforces non-decreasing stability floor
+        c_same = review_card(c1, Rating.GOOD, t0 + timedelta(hours=1))
+        self.assertGreaterEqual(c_same.stability, c1.stability)
 
 
 if __name__ == "__main__":

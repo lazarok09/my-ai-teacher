@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from desira.db import TutorDB
@@ -188,6 +188,126 @@ class TestDBAndGates(unittest.TestCase):
             refutations={"0": "r0", "1": "r1", "3": "r3", "4": "r4"},
             exam_mode="exam_enem",
         )
+
+    def test_phase0_gate_blocks_operations_on_ungrounded_or_cyclic_topic(self) -> None:
+        self.db.init_topic("raw", "Ungrounded Topic", mode="technical")
+        self.db.add_concept("raw", "c1", "Concept 1")
+        self.db.add_fact("raw", "Only One Source", "Partial claim")
+
+        # Self-loop rejected immediately
+        with self.assertRaises(ValidationError):
+            self.db.add_prereq("raw", "c1", "c1")
+
+        # Lesson, card, quiz, and promotion are blocked with < 2 distinct sources
+        with self.assertRaises(ValidationError):
+            self.db.save_lesson("raw", "c1", "Map", "Ex", "code", "walk", "Why?")
+        with self.assertRaises(ValidationError):
+            self.db.add_card("raw", "c1", "Front", "Back")
+        with self.assertRaises(ValidationError):
+            self.db.add_quiz_item("raw", "c1", "Q?", ["A", "B", "C"], 0, {"1": "r1", "2": "r2"}, "exp")
+        with self.assertRaises(ValidationError):
+            self.db.promote_concept("raw", "c1", "mapped")
+
+        # Adding 2nd distinct source unblocks
+        self.db.add_fact("raw", "Second Source", "Independent corroboration")
+        lesson = self.db.save_lesson("raw", "c1", "Map", "Ex", "code", "walk", "Why?")
+        self.assertEqual(lesson["worked_example_title"], "Ex")
+
+    def test_hypercorrection_retest_requires_24h_delay_and_clears_via_post_delay_quiz(self) -> None:
+        self.db.init_topic("bio", "Cell Biology", mode="general")
+        self.db.add_fact("bio", "Alberts", "Cell membranes")
+        self.db.add_fact("bio", "Campbell", "Transport")
+        self.db.add_concept("bio", "osmosis", "Osmosis")
+        self.db.promote_concept("bio", "osmosis", "mapped")
+        qid = self.db.add_quiz_item(
+            "bio",
+            "osmosis",
+            "Water moves toward which side?",
+            ["Higher solute concentration", "Lower solute concentration", "Equal pressure only"],
+            0,
+            {"1": "Moves down water potential toward higher solute.", "2": "Osmosis depends on solute gradient."},
+            "Water crosses semipermeable membranes toward higher solute concentration.",
+        )
+
+        t0 = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+        # High-confidence miss schedules 24h retest
+        miss = self.db.answer_quiz_item(qid, 1, "sure", now=t0)
+        self.assertTrue(miss["hypercorrection_retest_scheduled"])
+        self.assertIsNotNone(miss["retest_still_pending_until"])
+
+        # Passing 1 hour later MUST NOT clear the 24h hypercorrection lock
+        early = self.db.answer_quiz_item(qid, 0, "sure", now=t0 + timedelta(hours=1))
+        self.assertFalse(early["retest_cleared"])
+        self.assertIsNotNone(self.db.get_concept("bio", "osmosis")["retest_due_at"])
+        summary_early = self.db.status_summary(now=t0 + timedelta(hours=1))
+        self.assertFalse(summary_early["pending_retests"][0]["retest_ready"])
+
+        # Passing at >= 24h via quiz DOES clear retest_due_at and needs_review
+        after_24h = self.db.answer_quiz_item(qid, 0, "sure", now=t0 + timedelta(hours=24, minutes=1))
+        self.assertTrue(after_24h["retest_cleared"])
+        c_after = self.db.get_concept("bio", "osmosis")
+        self.assertIsNone(c_after["retest_due_at"])
+        self.assertEqual(c_after["needs_review"], 0)
+
+    def test_mastery_promotion_evaluates_beyond_50_attempts(self) -> None:
+        self.db.init_topic("alg", "Algorithms", mode="technical")
+        self.db.add_fact("alg", "CLRS", "Sorting bounds")
+        self.db.add_fact("alg", "Sedgewick", "Mergesort")
+        self.db.add_concept("alg", "merge", "Mergesort")
+
+        # Log 55 guided attempts before 2 clean transfers
+        for i in range(55):
+            self.db.log_attempt("alg", "merge", "guided", f"Step {i}", "ans", True, "unsure")
+        self.db.log_attempt("alg", "merge", "transfer", "T1", "impl1", True, "sure")
+        self.db.log_attempt("alg", "merge", "transfer", "T2", "impl2", True, "sure")
+
+        report = validate_concept_promotion(self.db, "alg", "merge", "mastered")
+        self.assertTrue(report.ok, report.errors)
+
+    def test_selective_interleaving_mixes_concepts_round_robin_and_excludes_unseen(self) -> None:
+        self.db.init_topic("conc", "Concurrency", mode="technical")
+        self.db.add_fact("conc", "OSTEP", "Threads and locks")
+        self.db.add_fact("conc", "Python Docs", "asyncio")
+        self.db.add_concept("conc", "threads", "Threads", confusable_group="exec_model")
+        self.db.add_concept("conc", "async", "Asyncio", confusable_group="exec_model")
+        self.db.add_concept("conc", "unseen_c", "Unseen", confusable_group="exec_model")
+        self.db.promote_concept("conc", "threads", "mapped")
+        self.db.promote_concept("conc", "async", "mapped")
+
+        # Add 2 items for threads, then 2 for async, plus 1 for unseen
+        for i in range(2):
+            self.db.add_quiz_item("conc", "threads", f"T{i}", ["A", "B", "C"], 0, {"1": "r1", "2": "r2"}, "e")
+        for i in range(2):
+            self.db.add_quiz_item("conc", "async", f"A{i}", ["A", "B", "C"], 0, {"1": "r1", "2": "r2"}, "e")
+        self.db.add_quiz_item("conc", "unseen_c", "U0", ["A", "B", "C"], 0, {"1": "r1", "2": "r2"}, "e")
+
+        mixed = self.db.list_quiz_items(topic_slug="conc", interleaved_only=True)
+        slugs = [it["concept_slug"] for it in mixed]
+        self.assertNotIn("unseen_c", slugs)
+        self.assertEqual(slugs, ["threads", "async", "threads", "async"])
+
+    def test_ps_i_eligibility_and_two_turn_cap(self) -> None:
+        self.db.init_topic("prob", "Probability", mode="general")
+        self.db.add_fact("prob", "Blitzstein", "Conditional probability")
+        self.db.add_fact("prob", "Ross", "Bayes rule")
+        self.db.add_concept("prob", "bayes", "Bayes Theorem")
+        self.db.add_concept(
+            "prob", "monty", "Monty Hall", prereqs=["bayes"], counterintuitive=True
+        )
+
+        # Ineligible while prereq is unseen
+        self.assertFalse(self.db.get_concept("prob", "monty")["ps_i_eligible"])
+
+        # Unlock prereq to transfer_1 -> eligible
+        self.db.log_attempt("prob", "bayes", "transfer", "T1", "ok", True, "sure")
+        self.db.promote_concept("prob", "bayes", "transfer_1")
+        self.assertTrue(self.db.get_concept("prob", "monty")["ps_i_eligible"])
+
+        # Cap at 2 turns
+        self.db.increment_ps_i_turns("prob", "monty")
+        self.assertTrue(self.db.get_concept("prob", "monty")["ps_i_eligible"])
+        self.db.increment_ps_i_turns("prob", "monty")
+        self.assertFalse(self.db.get_concept("prob", "monty")["ps_i_eligible"])
 
 
 if __name__ == "__main__":

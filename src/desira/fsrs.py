@@ -55,7 +55,7 @@ class CardState:
     difficulty: float = 0.0
     reps: int = 0
     lapses: int = 0
-    state: str = "new"  # new | review | relearning
+    state: str = "new"  # new | learning | review | relearning
     last_review: datetime | None = None
     due_at: datetime | None = None
 
@@ -151,8 +151,10 @@ def review_card(
     if card.reps == 0 or card.stability <= 0.0:
         s_new = _initial_stability(r_enum, weights)
         d_new = _initial_difficulty(r_enum, weights)
-        lapses = card.lapses + (1 if r_enum == Rating.AGAIN else 0)
-        state = "relearning" if r_enum == Rating.AGAIN else "review"
+        # In FSRS-5 / Anki, rating Again on a brand-new card keeps it in
+        # initial learning rather than counting a review lapse.
+        lapses = card.lapses
+        state = "learning" if r_enum == Rating.AGAIN else "review"
         due = (
             ts + timedelta(minutes=10)
             if r_enum == Rating.AGAIN
@@ -176,14 +178,23 @@ def review_card(
     r_now = retrievability(elapsed, card.stability)
     d_new = _next_difficulty(card.difficulty, r_enum, weights)
 
-    if elapsed < 1.0 and r_enum != Rating.AGAIN:
+    if elapsed < 1.0:
+        # FSRS-5 short-term / same-day stability applies to all ratings,
+        # including Again, with a non-decreasing floor for Good/Easy (G >= 3).
         s_new = _same_day_stability(card.stability, r_enum, weights)
-        lapses = card.lapses
-        state = "review"
-        due = ts + timedelta(days=next_interval_days(s_new, desired_retention))
+        if r_enum in (Rating.GOOD, Rating.EASY):
+            s_new = max(card.stability, s_new)
+        if r_enum == Rating.AGAIN:
+            lapses = card.lapses + (1 if card.state == "review" else 0)
+            state = "learning" if card.state == "learning" else "relearning"
+            due = ts + timedelta(minutes=10)
+        else:
+            lapses = card.lapses
+            state = "review"
+            due = ts + timedelta(days=next_interval_days(s_new, desired_retention))
     elif r_enum == Rating.AGAIN:
         s_new = _next_forget_stability(card.difficulty, card.stability, r_now, weights)
-        lapses = card.lapses + 1
+        lapses = card.lapses + (1 if card.state == "review" else 0)
         state = "relearning"
         due = ts + timedelta(minutes=10)
     else:

@@ -95,8 +95,13 @@ def validate_concept_promotion(
             errors=[f"Invalid stage '{target_stage}'. Allowed: {', '.join(VALID_STAGES)}"],
         )
 
+    if target_stage != "unseen":
+        dag_report = validate_dag(db, topic_slug)
+        if not dag_report.ok:
+            errors.extend(dag_report.errors)
+
     concept = db.get_concept(topic_slug, concept_slug)
-    attempts = db.list_attempts(topic_slug, concept_slug)
+    attempts = db.list_attempts(topic_slug, concept_slug, limit=None)
 
     # Check prerequisites are mastered before promoting past 'mapped'
     if target_stage in ("transfer_1", "mastered"):

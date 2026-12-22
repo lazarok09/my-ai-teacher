@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "desira": {
+      "command": "desira",
+      "args": ["mcp"]
+    }
+  }
+}

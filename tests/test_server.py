@@ -135,6 +135,78 @@ class TestLocalhostServerAndCLI(unittest.TestCase):
         rc = cli_main(["--db", str(cli_db), "validate-dag", "--topic", "demo"])
         self.assertEqual(rc, 0)
 
+    def test_post_csrf_protection_blocks_plain_text_and_cross_origin(self) -> None:
+        url = f"http://127.0.0.1:{self.port}/api/review"
+        body = json.dumps({"card_id": self.card_id, "rating": 3}).encode("utf-8")
+
+        # 1. text/plain "simple request" must be blocked (415)
+        req_plain = urllib.request.Request(
+            url, data=body, headers={"Content-Type": "text/plain"}, method="POST"
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx1:
+            urllib.request.urlopen(req_plain)
+        self.assertEqual(ctx1.exception.code, 415)
+
+        # 2. Foreign Origin must be blocked (403)
+        req_origin = urllib.request.Request(
+            url,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "Origin": "https://evil.example",
+            },
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx2:
+            urllib.request.urlopen(req_origin)
+        self.assertEqual(ctx2.exception.code, 403)
+
+        # 3. Cross-site Sec-Fetch-Site must be blocked (403)
+        req_sfs = urllib.request.Request(
+            url,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "Sec-Fetch-Site": "cross-site",
+            },
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx3:
+            urllib.request.urlopen(req_sfs)
+        self.assertEqual(ctx3.exception.code, 403)
+
+        # 4. Same-origin localhost POST succeeds
+        req_ok = urllib.request.Request(
+            url,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "Origin": f"http://127.0.0.1:{self.port}",
+                "Sec-Fetch-Site": "same-origin",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req_ok) as resp:
+            self.assertEqual(resp.status, 200)
+
+    def test_interleaved_quiz_endpoint_mixes_seen_confusable_concepts(self) -> None:
+        self.db.add_concept("sql", "hash", "Hash Index", confusable_group="indexes")
+        self.db.promote_concept("sql", "hash", "mapped")
+        self.db.add_quiz_item(
+            "sql", "btree", "B-Tree Q2", ["A", "B", "C"], 0, {"1": "r1", "2": "r2"}, "exp"
+        )
+        self.db.add_quiz_item(
+            "sql", "hash", "Hash Q1", ["A", "B", "C"], 0, {"1": "r1", "2": "r2"}, "exp"
+        )
+        self.db.add_quiz_item(
+            "sql", "hash", "Hash Q2", ["A", "B", "C"], 0, {"1": "r1", "2": "r2"}, "exp"
+        )
+
+        status, body = self._get("/api/quiz?topic=sql&interleaved=1")
+        self.assertEqual(status, 200)
+        slugs = [it["concept_slug"] for it in json.loads(body)["items"]]
+        self.assertEqual(slugs, ["btree", "hash", "btree", "hash"])
+
 
 if __name__ == "__main__":
     unittest.main()

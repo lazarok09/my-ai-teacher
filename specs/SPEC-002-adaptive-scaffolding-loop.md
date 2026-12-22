@@ -14,14 +14,15 @@ Unguarded LLMs create a **Crutch Effect** (`BASTANI-2025`, -17% unassisted exam 
 ## 2. Normative Requirements
 
 - **REQ-002.1 (Novice I-PS Default):** For unseen concepts without mastered schemas, instruction **MUST** follow **I-PS**: 3-sentence plain-language mental map → 1 concrete worked example (*Never-Vague*) → 1 verified causal self-explanation → faded practice → independent constructive transfer.
-- **REQ-002.2 (Self-Explanation Fade-Out):** The database **MUST** track `auto_explain_streak` per concept. Passing 2 consecutive non-guess `self_explain` attempts **MUST** set `auto_explain_faded = True`, signaling the tutor to stop prompting self-explanation and avoid the Expertise Reversal Effect (`BISRA-2018`).
-- **REQ-002.3 (Selective Productive Failure):** Problem-solving before instruction (**PS-I**) **MUST** only be triggered when all prerequisites are `transfer_1`/`mastered` AND the target concept is counterintuitive, capped at **2 turns** before consolidation (`SINHA-2021`, `BJORK-2011`).
+- **REQ-002.2 (Self-Explanation Fade-Out):** The database **MUST** track `auto_explain_streak` per concept. Passing 2 consecutive non-guess `self_explain` attempts **MUST** set `auto_explain_faded = True`, signaling both the Web Classroom UI (collapsing/fading the self-explanation card) and the tutor prompt to stop prompting self-explanation and avoid the Expertise Reversal Effect (`BISRA-2018`).
+- **REQ-002.3 (Selective Productive Failure):** Problem-solving before instruction (**PS-I**) **MUST** only be triggered when the concept is flagged `counterintuitive = 1`, all prerequisites are `transfer_1`/`mastered`, the concept is in `unseen`/`mapped`, and `ps_i_turns < 2` (hard-capped at **2 turns** before consolidation per `SINHA-2021`, `BJORK-2011`).
 - **REQ-002.4 (Anti-Crutch & Anti-Fatigue Balance):** On a first learner error, the tutor **MUST NOT** dump the full solution; it **MUST** use the 3-tier hint ladder (`rubrics.md`). However, if the learner explicitly types `/example`, the tutor **MUST** provide a clean worked example immediately followed by a fresh isomorphic problem.
 - **REQ-002.5 (Zero Per-Turn Verifier / Boundary-Only Critic):** The tutor **MUST NOT** invoke a verifier subagent on normal turns (`YASIR-2026`). A same-tier read-only critic **MAY** only run at two boundaries: Phase 0 (`CURRICULUM-AUDIT`) and concept closure (`MASTERY-GATE`).
-- **REQ-002.6 (Observable Mastery Promotion Gate):** `validate_concept_promotion(..., "mastered")` **MUST** block promotion unless:
-  1. All prerequisites have reached at least `transfer_1`.
-  2. At least **2 passed, non-guess** (`confidence != "guess"`) `transfer` attempts are logged.
-  3. `needs_review == 0` and `retest_due_at is None`.
+- **REQ-002.6 (Observable Mastery Promotion Gate):** `validate_concept_promotion(..., "mastered")` **MUST** evaluate **all** concept attempts without silent row-limit truncation and **MUST** block promotion unless:
+  1. The topic passes `validate_dag` (≥ 2 distinct grounded sources and acyclic DAG).
+  2. All prerequisites have reached at least `transfer_1`.
+  3. At least **2 passed, non-guess** (`confidence != "guess"`) `transfer` attempts are logged.
+  4. `needs_review == 0` and `retest_due_at is None` (where a 24h hypercorrection `retest_due_at` **MUST NOT** clear before `now >= retest_due_at`, and **MAY** be cleared once `now >= retest_due_at` by a passing non-guess `retest`, `transfer`, or post-delay Web Classroom quiz attempt).
 
 ## 3. Non-Goals / Forbidden Patterns
 
