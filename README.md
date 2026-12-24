@@ -1,207 +1,97 @@
-<div align="center">
-
 # my-ai-teacher
 
-**Local-first, evidence-based AI learning engine — combining a localhost Web Classroom, a native Antigravity MCP tutor bridge, refutational diagnostics, and decoupled FSRS-5 spaced repetition.**
+`my-ai-teacher` is a local AI tutor that plugs into your coding agent to teach any topic with structured lessons, diagnostic quizzes, and spaced repetition.
 
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B%20stdlib--only-3776AB?logo=python&logoColor=white)](#quickstart)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-10B981)](#architecture)
-[![SQLite WAL](https://img.shields.io/badge/Storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white)](#architecture)
-[![FSRS-5](https://img.shields.io/badge/Spaced%20Repetition-FSRS--5%20DSR-7C96FF)](#3-track-a-isolated-fsrs-5-spaced-repetition)
-[![Local MCP](https://img.shields.io/badge/Bridge-Antigravity%20MCP-F59E0B)](#1-local-antigravity-tutor-via-mcp)
+Zero Python dependencies. Runs locally on `127.0.0.1` using your existing AI coding agent (**Antigravity**, Claude Code, Cursor, or Codex)—no extra API keys required.
 
-[Visual Tour](#visual-tour) ·
-[Local MCP Tutor](#1-local-antigravity-tutor-via-mcp) ·
-[Refutational Quiz](#2-track-b-refutational-quizzes-calibration-and-hypercorrection) ·
-[FSRS-5](#3-track-a-isolated-fsrs-5-spaced-repetition) ·
-[Methodology](#methodology-at-a-glance) ·
-[Quickstart](#quickstart) ·
-[Research Basis](#why-this-project-exists)
+![Local Web Classroom](docs/assets/classroom-dark.png)
 
-<br />
+## Why not just use AI chat?
 
-<img src="docs/assets/classroom-dark.png" alt="My AI Teacher — Localhost Web Classroom in Obsidian Studio dark theme showing the Prerequisite Concept Map, I-PS Lesson pane, and Antigravity MCP Tutor" width="100%" />
-
-<sub><em>Local Web Classroom (<code>127.0.0.1</code>): prerequisite Concept Map on the left, structured I-PS lesson with syntax-highlighted code in the center, and an MCP-backed Antigravity Tutor on the right.</em></sub>
-
-</div>
-
----
-
-## In 10 Seconds: Standard LLM Chat vs. `my-ai-teacher`
-
-| Standard LLM Chat | `my-ai-teacher` |
+| Standard AI Chat | `my-ai-teacher` |
 | --- | --- |
-| Hands out turnkey answers, breeding an **illusion of competence** (-17% on unassisted exams) | **Graduated hint ladder + verified self-explanation** before unlocking full solutions |
-| Hallucinates ad-hoc syllabi and loses the thread across sprawling chats | **Source-grounded prerequisite DAG** (`>= 2` authoritative sources) + **concept-scoped tutoring sessions** |
-| Zero retention scheduling and blind to high-confidence misconceptions | **Decoupled two-track SQLite memory:** atomic FSRS-5 recall (Track A) + refutational quizzes with 24h hypercorrection retests (Track B) |
-| Locked behind cloud SaaS platforms or extra API keys | **100% local-first (`127.0.0.1`)**, zero Python dependencies, wired straight into your coding harness (**Antigravity**, Claude Code, Cursor, Codex) |
+| Hands out instant answers—feels fast, hurts recall (-17% on exams) | Teaches with worked examples, step-by-step hints, and active checks |
+| Makes up outlines on the fly and loses context in long chats | Maps concepts in prerequisite order from real sources |
+| Can't tell a lucky guess from a confident misconception | Tracks confidence, explains wrong answers, and retests misses 24h later |
+| Zero follow-up once you close the tab | Schedules short daily reviews so concepts actually stick |
+| Another cloud app or extra API keys to manage | Runs 100% locally with your existing coding agent |
 
----
+## What's inside
 
-## Visual Tour
+### Local Tutor inside the Classroom
 
-- **Engineered for zero-fatigue deep study:** *Alabaster Studio* (light) and *Obsidian Studio* (dark) themes with automatic OS `prefers-color-scheme` detection, resizable split panes, **Focus Mode (`Alt+F`)**, and instant **EN / PT-BR** UI toggle.
-- **Built-in syntax highlighting:** zero-dependency code blocks across lessons and tutor replies with **Dracula / Alabaster Light / Monochrome** palettes, language switcher, and one-click **Copy**.
+Chat with your local AI agent right next to the lesson. Keeps a dedicated thread per concept, renders Markdown and syntax-highlighted code, tracks your confidence, and supports `/example` for fresh worked examples.
 
-### 1. Local Antigravity Tutor via MCP
+![Local AI Tutor](docs/assets/tutor-chat-markdown.png)
 
-<img src="docs/assets/tutor-chat-markdown.png" alt="My AI Teacher — Local Antigravity Tutor chat over MCP rendering rich Markdown, comparison tables, blockquotes, and syntax-highlighted code blocks" width="100%" />
+### Refutational Quizzes & 24h Retests
 
-- **Zero-key local harness bridge:** the tutor pane drives your local **Antigravity CLI (`agy`)** backed by the zero-dependency **`my-ai-teacher` MCP server** (`stdio`)—reusing your existing harness authentication with no extra API keys or cloud middleware.
-- **Rich XSS-safe Markdown + code blocks:** renders headings, comparison tables, blockquotes, nested lists, inline code, and syntax-highlighted code fences (**Dracula / Alabaster Light / Monochrome** palettes, language switcher, and one-click **Copy**).
-- **Pedagogical guardrails built into the loop:** persistent per-concept thread (`tutor_conversation_id`), pre-answer confidence calibration (`Guess / Unsure / Certain`), `/example` slash command to request fresh worked examples, and Track B attempt logging over MCP without touching FSRS state.
+Multiple-choice checks use 3 options by default (5 options for exam prep like `exam_enem`). You rate your confidence (`Guess`, `Unsure`, `Certain`) before seeing the answer; every wrong option explains *why* it fails, and confident misses automatically queue a 24-hour retest.
 
----
+![Refutational Quiz](docs/assets/quiz-refutational.png)
 
-### 2. Track B: Refutational Quizzes, Calibration, and Hypercorrection
+### Isolated Spaced Repetition (FSRS-5)
 
-<img src="docs/assets/quiz-refutational.png" alt="My AI Teacher — Track B Refutational Quiz displaying immediate distractor refutation and automatic 24h hypercorrection retest scheduling after a high-confidence miss" width="100%" />
+Short daily flashcard reviews (≤ 10 min/day) scheduled with FSRS-5. Flashcards stay strictly separated from open tutor chats and transfer quizzes so struggling on hard practice never corrupts your memory schedule.
 
-- **3-option psychometrics by default** (80-year meta-analysis — *Rodriguez, 2005*; 5-option mode reserved strictly for 5-choice exam prep such as `exam_enem`).
-- **Pre-answer confidence calibration:** learners commit to `Guess`, `Unsure`, or `Certain` before revealing the key—surfacing lucky guesses before they masquerade as mastery.
-- **Immediate distractor refutation:** instead of a bare *"Incorrect"*, every wrong choice explains **exactly why that misconception breaks down**, neutralizing the *Negative Testing Effect* (*Roediger & Marsh, 2005*).
-- **Automated hypercorrection loop:** miss an item with **Certain** confidence? A **24-hour retest alert** automatically queues in the sidebar and holds the Mastery Gate until the misconception is cleared (*Butler, Fazio, & Marsh, 2011*).
-- **Selective interleaving:** mixes only previously studied concepts that belong to confusable discrimination clusters.
+![FSRS-5 Spaced Repetition](docs/assets/fsrs-review.png)
 
----
+## Install
 
-### 3. Track A: Isolated FSRS-5 Spaced Repetition
-
-<img src="docs/assets/fsrs-review.png" alt="My AI Teacher — Isolated FSRS-5 Spaced Repetition review screen displaying Stability, Difficulty, and 1–4 recall rating controls" width="100%" />
-
-- **FSRS-5 (DSR) scheduling engine:** schedules bite-sized daily reviews (≤ 10 min/day) using deterministic **Stability (`S`)**, **Difficulty (`D`)**, and **Retrievability (`R`)** dynamics.
-- **Strict mathematical isolation:** FSRS-5 runs **exclusively** on stationary, atomic recall cards. Struggling in open-ended tutor chat or novel transfer quizzes flags the concept on Track B **without contaminating** Track A memory curves.
-
----
-
-## Methodology at a Glance
-
-```mermaid
-flowchart LR
-    P0["Phase 0: Grounded Curriculum<br/>≥ 2 sources + Acyclic DAG"] --> IPS["I-PS Lesson<br/>Mental Model + Worked Example + Self-Explanation"]
-    IPS --> TUTOR["Local Tutor (Antigravity MCP)<br/>Hint Ladder + /example"]
-    TUTOR --> TB["Track B: Transfer & Diagnostics<br/>3 options + Confidence + Refutation"]
-    TUTOR --> TA["Track A: FSRS-5<br/>Stationary Atomic Cards"]
-    TB -->|"High-confidence miss"| RT["24h Retest<br/>(Hypercorrection)"]
-    RT --> TB
-    TB -->|"2 unassisted transfers (no guesses)"| GATE["Mastery Gate<br/>Concept Mastered ✓"]
-```
-
-| Pillar | What `my-ai-teacher` Enforces | Primary Evidence |
-| --- | --- | --- |
-| **Source-grounded curriculum (Phase 0)** | Deterministic gate blocks topics with `< 2` authoritative sources or cyclic prerequisite DAGs | Kestin et al., *Sci. Reports* 2025 |
-| **Worked-example scaffolding (I-PS)** | New concepts open with a worked example + verified self-explanation that fades out after 2 consecutive passes | Ashman, Kalyuga, & Sweller, 2020; Kalyuga, 2007 |
-| **Refutational retrieval & calibration** | 3 options + pre-answer confidence + immediate distractor refutation + 24h hypercorrection retest | Yang et al., 2021; Rodriguez, 2005; Butler et al., 2011 |
-| **Decoupled two-track memory** | FSRS-5 on stationary cards only (Track A); code, open dialogue, and transfer quizzes on Track B | Ye, Su, & Cao, 2022 (*KDD*) |
-
----
-
-## Quickstart
-
-### 1. One-Command Multi-Harness Install (Self-Contained)
-
-This repository is **100% self-contained** (Python 3.12 stdlib-only, zero external runtime dependencies). Replicate it on any machine or AI coding harness (Linux, WSL, or macOS):
+Requires Python 3.12+.
 
 ```bash
 git clone <repo-url> ~/github/my-ai-teacher
 cd ~/github/my-ai-teacher
 
-# Pick your harness (or `all` to wire every supported harness at once):
-./install.sh --target antigravity   # ~/.gemini/config/plugins/my-ai-teacher + MCP + CLI + SQLite
-./install.sh --target claude        # ~/.claude/skills/my-ai-teacher + CLI + SQLite
-./install.sh --target cursor        # ~/.cursor/skills/my-ai-teacher + CLI + SQLite
-./install.sh --target agents        # ~/.agents/skills/my-ai-teacher (Codex / OpenCode / Gemini CLI)
-./install.sh --target all           # All harnesses above + CLI + SQLite
+# Pick your coding agent (or `all`):
+./install.sh --target antigravity   # Antigravity CLI
+./install.sh --target claude        # Claude Code
+./install.sh --target cursor        # Cursor
+./install.sh --target agents        # Codex / OpenCode / Gemini CLI
+./install.sh --target all           # All harnesses + CLI
 
-# Remove symlinks (preserves your SQLite database at ~/.local/share/my-ai-teacher/tutor.db):
+# Remove symlinks (keeps your SQLite study DB intact):
 ./install.sh --uninstall
 ```
 
-The `my-ai-teacher` skill uses **progressive disclosure**—it stays completely silent during normal engineering conversations and activates only when you ask to learn a topic, run spaced-repetition reviews, or take diagnostic quizzes.
+The installed skill stays silent during regular coding and activates when you ask to learn a topic, take a quiz, or review flashcards.
 
-### 2. Run the CLI & Launch the Local Web Classroom
+## Quickstart
+
+Ask your coding agent to teach you any topic, or drive it from the CLI:
 
 ```bash
-# Create a source-grounded topic
+# 1. Create a topic backed by >= 2 real sources
 my-ai-teacher init-topic --slug distributed-systems --title "Distributed Systems" --mode technical
-
-# Register >= 2 authoritative sources (enforced by the Phase 0 curriculum gate)
 my-ai-teacher add-fact --topic distributed-systems --source "DDIA (Kleppmann) Ch. 5-9" --claim "Replication and consensus fundamentals"
 my-ai-teacher add-fact --topic distributed-systems --source "MIT 6.5840 Syllabus" --claim "Raft, Raft persistence, linearizability"
 
-# Add concepts with prerequisite edges and validate the DAG
+# 2. Add concepts with prerequisites and validate the graph
 my-ai-teacher add-concept --topic distributed-systems --slug clocks --title "Logical Clocks (Lamport)"
 my-ai-teacher add-concept --topic distributed-systems --slug raft --title "Raft Consensus" --prereq clocks
 my-ai-teacher validate-dag --topic distributed-systems
 
-# Launch the local Web Classroom (127.0.0.1 — Lessons + MCP Tutor + Quiz + FSRS backed directly by SQLite)
+# 3. Launch the local Web Classroom (http://127.0.0.1:8765)
 my-ai-teacher serve --port 8765
 ```
 
-### 3. Run the Test Suite
+Run the test suite:
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
----
+## Research & Docs
 
-## Why This Project Exists
+Built on empirical learning science—avoiding the unguarded LLM "crutch effect" ([Bastani et al., *PNAS*, 2025](https://doi.org/10.1073/pnas.2422633122)) and applying the structured scaffolding that doubled learning gains in randomized trials ([Kestin et al., *Sci. Reports*, 2025](https://doi.org/10.1038/s41598-025-97652-6)).
 
-**My AI Teacher** (*My AI Teacherble-Difficulty-Aligned AI Tutoring*) is a **local-first, empirically grounded, and twice red-teamed personal learning engine** designed to plug straight into AI harnesses such as **Antigravity CLI**, Claude Code, Cursor, or Codex—with zero Python dependencies, zero overengineering, and zero LLM "crutch effect."
-
-Randomized controlled trials (RCTs) expose a sharp divide:
-- **Unguarded LLM chat erodes durable learning:** in a field RCT with ~1,000 students (Bastani et al., *PNAS*, 2025), unguarded GPT-4 boosted assisted practice scores (+48%), yet caused learners to score **17% worse** on unassisted exams (**the Crutch Effect**).
-- **Pedagogically structured AI tutoring multiplies gains:** Harvard's custom physics tutor (*PS2 Pal*, Kestin et al., *Scientific Reports*, 2025) more than **doubled median learning gains** in less time—*specifically* because its curriculum was expert-grounded, full solutions were gated behind step-by-step scaffolding, and understanding was actively verified.
-
-This repository distills what **survived** both a **2001–2026 cognitive-science literature synthesis** and **two adversarial red-team audits** ([docs/RESEARCH_SYNTHESIS.md](docs/RESEARCH_SYNTHESIS.md) and [docs/RED_TEAM_DECISIONS.md](docs/RED_TEAM_DECISIONS.md)).
-
-## Why "My AI Teacher"? What Survived Bjork & Bjork Through 2026
-
-The name honors ***My AI Teacherble Difficulties*** (Robert & Elizabeth Bjork), without blindly adopting the 1990s formulation wholesale. By 2026, replication studies drew a clean line between robust effects and overextended claims—and `my-ai-teacher` implements **only what held up**:
-
-- **What held up strongly:**
-  - **Retrieval practice (*Testing Effect*):** a classroom meta-analysis spanning 222 studies and **48,478 students** confirmed **$g = 0.499$** (Yang et al., 2021).
-  - **Pretesting (*Prequestion Effect*):** a recent meta-analysis ($k = 97$) confirmed **$g = 0.54$** on pretested targets—but a near-null effect (**$g = 0.04$**, $k = 91$) on *non*-pretested material (St. Hilaire, Chan, & Ahn, 2024): it works as a surgical attentional spotlight, not a diffuse comprehension boost.
-  - **Spacing and *Learning vs. Performance*:** Soderstrom & Bjork (2015) and Bjork, Dunlosky, & Kornell (2013) directly explain why effortless fluency in an LLM chat manufactures the illusion of competence documented in Bastani et al. (2025).
-- **What broke or narrowed by 2026 (pruned or strictly bounded in `my-ai-teacher`):**
-  - **"Harder = better" / perceptual disfluency (e.g., *Sans Forgetica*):** failed independent replications (Taylor et al., 2020)—extraneous friction hurts; only generative, semantic effort strengthens memory.
-  - **Cognitive Load Theory boundary (Sweller):** for novices lacking prior schemas on high element-interactivity material, "my-ai-teacherble" difficulties collapse into cognitive overload (Ashman, Kalyuga, & Sweller, 2020). Consequently, `my-ai-teacher` defaults to **I-PS** (worked example + fading self-explanation) on new concepts rather than blind trial-and-error.
-  - **Blanket interleaving:** shrank to $g = 0.42$ overall and **reversed to negative for vocabulary ($g = -0.39$)** (Brunmair & Richter, 2019)—restricted in `my-ai-teacher` to already-acquired, confusable concept pairs.
-  - ***New Theory of Disuse* (1992) as a formal math engine:** valuable as a conceptual lens (*Storage* vs. *Retrieval Strength*), but criticized for remaining verbal and effectively unfalsifiable on monotonic non-decaying storage. For actual scheduling math, `my-ai-teacher` uses **FSRS-5 (DSR)** (Ye, Su, & Cao, 2022).
-
-## Architecture
-
-`my-ai-teacher` is composed of four tightly decoupled layers:
-
-1. **Source-Grounded Curriculum (Phase 0):** before teaching any topic from scratch, the tutor builds a prerequisite Directed Acyclic Graph (DAG) backed by at least two authoritative sources logged in the `facts` table. A deterministic validator blocks cycles and orphan prerequisites before Lesson 1 can start.
-2. **CLI Tutor & Antigravity MCP Bridge with Adaptive Scaffolding:**
-   - New concepts default to **I-PS**: a concise three-sentence mental model, a concrete worked example, and a brief, immediately verified self-explanation prompt. After two consecutive passes, the self-explanation prompt fades out automatically to prevent cognitive drag as competence grows (*Expertise Reversal*).
-   - **Productive Failure** (attempting a problem before explicit instruction) is gated strictly to counterintuitive concepts whose prerequisites are already mastered, and hard-capped at two turns.
-   - **Contrasting cases** surface on demand only for known confusable pairs.
-   - Adversarial subagent review always runs on a **same-tier model** (never a weaker model) and fires strictly at two boundaries: Phase 0 curriculum audit and end-of-module mastery synthesis.
-3. **Local SQLite (WAL) Store with Decoupled Two-Track Memory:**
-   - **Track A (`cards` + FSRS-5):** stores stationary, atomic recall cards for focused ≤ 10 min/day review loops. Keeping prompts fixed preserves the statistical assumptions behind FSRS-5 Difficulty ($D$), Stability ($S$), and Retrievability ($R$).
-   - **Track B (`attempts` + `quiz_items`):** captures constructive transfer work (code, open explanations, novel problems) and selective interleaving across already-seen confusable clusters. Misses here flag concepts for remediation without corrupting Track A FSRS curves.
-4. **Localhost Web Interface (`127.0.0.1`):**
-   - Served by a zero-dependency Python stdlib HTTP server reading and writing SQLite directly (eliminating brittle `file://` JSON shuttling).
-   - Unifies the structured Web Classroom, live Antigravity Tutor chat (local MCP + XSS-safe Markdown & syntax-highlighted code), FSRS review queue (Track A), and diagnostic quizzes (Track B). Quizzes enforce 3 options by default (Rodriguez, 2005) and 5 options strictly for exam-prep modes (`exam_enem`), capture pre-answer confidence (`Guess`, `Unsure`, `Certain`), deliver immediate distractor refutation to neutralize the *Negative Testing Effect* (Roediger & Marsh, 2005), and schedule automatic 24h hypercorrection retests on high-confidence errors (Butler, Fazio, & Marsh, 2011).
-
-## Documentation & Spec-Driven Development
-
-- [specs/README.md](specs/README.md) — **Spec-Driven** index and full traceability matrix (`Paper → Spec → Code → Test`):
-  - [SPEC-001](specs/SPEC-001-grounded-curriculum-dag.md) — Grounded Curriculum DAG & Phase 0 Audit
-  - [SPEC-002](specs/SPEC-002-adaptive-scaffolding-loop.md) — Adaptive I-PS/PS-I Scaffolding & Boundary Critics
-  - [SPEC-003](specs/SPEC-003-decoupled-two-track-memory.md) — Decoupled Two-Track Memory (FSRS-5 vs. Constructive Transfer)
-  - [SPEC-004](specs/SPEC-004-refutational-assessment-ui.md) — Localhost Refutational Assessment & Selective Interleaving UI
-  - [SPEC-005](specs/SPEC-005-multi-harness-portability.md) — Self-Sufficient Packaging & Multi-Harness Replication
-  - [SPEC-006](specs/SPEC-006-web-classroom-and-mcp-bridge.md) — Localhost Web Classroom, Structured Lessons & Antigravity MCP Bridge
-- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Design system (*Obsidian Studio* / *Alabaster Studio*), semantic theme tokens, and syntax-highlighting palettes.
-- [docs/REFERENCES.md](docs/REFERENCES.md) — Complete verified reference index (DOI / arXiv / GitHub) across all cited papers (Bjork & Bjork, Harvard, Wharton, DeepMind, Stanford, psychometrics) and audited open-source codebases.
-- [docs/RESEARCH_SYNTHESIS.md](docs/RESEARCH_SYNTHESIS.md) — Deep literature synthesis covering RCTs, meta-analytic effect sizes, and psychometrics *(PT-BR)*.
-- [docs/RED_TEAM_DECISIONS.md](docs/RED_TEAM_DECISIONS.md) — Complete log of both adversarial red-team audits (rejected anti-patterns, empirical rationale, and preserved boundary conditions).
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — SQLite schema, FSRS-5 equations, CLI/HTTP contracts, and harness plugin integration.
+- [specs/README.md](specs/README.md) — Spec index & traceability matrix (`SPEC-001` through `SPEC-006`)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — SQLite schema, FSRS-5 math, CLI/HTTP contracts, and plugin wiring
+- [docs/RESEARCH_SYNTHESIS.md](docs/RESEARCH_SYNTHESIS.md) — Literature synthesis of RCTs and meta-analyses *(PT-BR)*
+- [docs/RED_TEAM_DECISIONS.md](docs/RED_TEAM_DECISIONS.md) — Both red-team audits and rejected anti-patterns
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Light/dark themes and syntax-highlighting palettes
+- [docs/REFERENCES.md](docs/REFERENCES.md) — Full list of 45 cited papers and references
 
 ## References (APA 7th Edition)
 
@@ -222,7 +112,7 @@ All empirical studies informing `my-ai-teacher`—both foundational evidence and
 
 - Bisra, K., Liu, Q., Nesbit, J. C., Salimi, F., & Winne, P. H. (2018). Inducing self-explanation: A meta-analysis. *Educational Psychology Review*, *30*(3), 703–725. https://doi.org/10.1007/s10648-018-9434-x
 
-- Bjork, E. L., & Bjork, R. A. (2011). Making things hard on yourself, but in a good way: Creating my-ai-teacherble difficulties to enhance learning. In M. A. Gernsbacher, R. W. Pew, L. M. Hough, & J. R. Pomerantz (Eds.), *Psychology and the real world: Essays illustrating fundamental contributions to society* (pp. 56–64). Worth Publishers.
+- Bjork, E. L., & Bjork, R. A. (2011). Making things hard on yourself, but in a good way: Creating desirable difficulties to enhance learning. In M. A. Gernsbacher, R. W. Pew, L. M. Hough, & J. R. Pomerantz (Eds.), *Psychology and the real world: Essays illustrating fundamental contributions to society* (pp. 56–64). Worth Publishers.
 
 - Bjork, R. A., & Bjork, E. L. (1992). A new theory of disuse and an old theory of stimulus fluctuation. In A. F. Healy, S. M. Kosslyn, & R. M. Shiffrin (Eds.), *From learning processes to cognitive processes: Essays in honor of William K. Estes* (Vol. 2, pp. 35–67). Lawrence Erlbaum Associates.
 
@@ -288,7 +178,7 @@ All empirical studies informing `my-ai-teacher`—both foundational evidence and
 
 - St. Hilaire, K. J., Chan, J. C. K., & Ahn, D. (2024). Guessing as a learning intervention: A meta-analytic review of the prequestion effect. *Psychonomic Bulletin & Review*, *31*(2), 411–441. https://doi.org/10.3758/s13423-023-02353-8
 
-- Taylor, A., Sanson, M., Burnell, R., Wade, K. A., & Garry, M. (2020). Disfluent difficulties are not my-ai-teacherble difficulties: The (lack of) effect of Sans Forgetica on memory. *Memory*, *28*(7), 850–857. https://doi.org/10.1080/09658211.2020.1758726
+- Taylor, A., Sanson, M., Burnell, R., Wade, K. A., & Garry, M. (2020). Disfluent difficulties are not desirable difficulties: The (lack of) effect of Sans Forgetica on memory. *Memory*, *28*(7), 850–857. https://doi.org/10.1080/09658211.2020.1758726
 
 - van Loon, M. H., Dunlosky, J., van Gog, T., van Merriënboer, J. J. G., & de Bruin, A. B. H. (2015). Refutations in science texts lead to hypercorrection of misconceptions held with high confidence. *Contemporary Educational Psychology*, *42*, 39–48. https://doi.org/10.1016/j.cedpsych.2015.04.003
 
@@ -303,3 +193,7 @@ All empirical studies informing `my-ai-teacher`—both foundational evidence and
 - Ye, J., Su, J., & Cao, Y. (2022). A stochastic shortest path algorithm for optimizing spaced repetition scheduling. In *Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD 2022)* (pp. 4381–4390). ACM. https://doi.org/10.1145/3534678.3539081
 
 </details>
+
+---
+
+Made with ❤️ by [lazarok09](https://github.com/lazarok09)
