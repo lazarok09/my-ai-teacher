@@ -61,6 +61,22 @@ def create_server(
             self.end_headers()
             self.wfile.write(raw)
 
+        def _start_sse(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache, no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+
+        def _send_sse_event(self, event_name: str, payload: dict[str, Any]) -> None:
+            data = json.dumps(payload, ensure_ascii=False)
+            frame = f"event: {event_name}\ndata: {data}\n\n".encode("utf-8")
+            self.wfile.write(frame)
+            self.wfile.flush()
+
         def _validate_host(self) -> None:
             host_hdr = self.headers.get("Host", "")
             if host_hdr and _host_hostname(host_hdr) not in ALLOWED_HOSTS:
@@ -292,6 +308,43 @@ def create_server(
                     finally:
                         local_db.close()
                     self._send_json(200, reply)
+                    return
+
+                if parsed.path == "/api/chat/stream":
+                    topic_slug = str(body["topic_slug"])
+                    concept_slug = str(body["concept_slug"])
+                    message = str(body.get("message", "")).strip()
+                    confidence = str(body.get("confidence", "")).strip()
+                    lang = str(body.get("lang", "pt-BR")).strip()
+                    if not message:
+                        raise ValidationError("Chat message cannot be empty.")
+                    with db_lock:
+                        db.require_valid_dag(topic_slug)
+                        db.get_concept(topic_slug, concept_slug)
+
+                    self._start_sse()
+                    local_db = TutorDB(db.path)
+                    stream = bridge.send_chat_stream(
+                        local_db,
+                        topic_slug,
+                        concept_slug,
+                        message,
+                        confidence=confidence,
+                        lang=lang,
+                    )
+                    try:
+                        for event_name, payload in stream:
+                            self._send_sse_event(event_name, payload)
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass
+                    except Exception as exc:
+                        try:
+                            self._send_sse_event("error", {"error": str(exc)})
+                        except (BrokenPipeError, ConnectionResetError, OSError):
+                            pass
+                    finally:
+                        stream.close()
+                        local_db.close()
                     return
 
                 self._send_json(404, {"error": "Not found"})

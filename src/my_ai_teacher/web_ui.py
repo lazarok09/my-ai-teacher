@@ -993,6 +993,29 @@ HTML_APP = r"""<!DOCTYPE html>
     background: var(--bg-elevated);
     border-bottom-left-radius: 4px;
   }
+  .msg.tutor.streaming {
+    border-color: var(--accent-border);
+  }
+  .stream-placeholder {
+    color: var(--text-tertiary);
+    font-style: italic;
+    font-size: 0.88rem;
+  }
+  .msg.tutor.streaming .msg-body::after {
+    content: '';
+    display: inline-block;
+    width: 0.45em;
+    height: 1em;
+    margin-left: 0.2rem;
+    vertical-align: -0.14em;
+    border-radius: 2px;
+    background: var(--accent);
+    animation: streamBlink 1s steps(2, start) infinite;
+  }
+  @keyframes streamBlink {
+    0%, 49% { opacity: 0.9; }
+    50%, 100% { opacity: 0.15; }
+  }
   .msg.system {
     align-self: center;
     background: transparent;
@@ -2378,6 +2401,30 @@ async function sendQuickExample() {
   await sendChatMessage();
 }
 
+function parseSseFrames(buffer) {
+  const normalized = buffer.replace(/\r\n/g, '\n');
+  const parts = normalized.split('\n\n');
+  const rest = parts.pop() || '';
+  const frames = [];
+  for (const rawFrame of parts) {
+    if (!rawFrame.trim()) continue;
+    let eventName = 'message';
+    const dataLines = [];
+    for (const line of rawFrame.split('\n')) {
+      if (line.startsWith(':')) continue;
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim() || 'message';
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trimStart());
+      }
+    }
+    if (dataLines.length) {
+      frames.push({ event: eventName, data: dataLines.join('\n') });
+    }
+  }
+  return { frames, rest };
+}
+
 async function sendChatMessage() {
   if (chatSending || !currentTopic || !currentConcept) return;
   const input = document.getElementById('chat-input');
@@ -2385,39 +2432,160 @@ async function sendChatMessage() {
   if (!text) return;
 
   chatSending = true;
+  const targetTopic = currentTopic;
+  const targetConcept = currentConcept;
+  const sentConfidence = chatConfidence;
   const sendBtn = document.getElementById('chat-send');
   const badge = document.getElementById('chat-status-badge');
   sendBtn.disabled = true;
   badge.textContent = t('chatThinking');
   badge.className = 'badge transfer_1';
 
-  const optimistic = [...(currentDetail.chat_messages || []), { role: 'user', content: text, confidence: chatConfidence }];
+  const optimistic = [...(currentDetail.chat_messages || []), { role: 'user', content: text, confidence: sentConfidence }];
   renderChatMessages(optimistic);
   input.value = '';
 
+  const box = document.getElementById('chat-messages');
+  const liveBubble = el('div', null, 'msg tutor streaming');
+  const liveHead = el('div', null, 'msg-head');
+  liveHead.appendChild(el('strong', t('roleTutor')));
+  liveBubble.appendChild(liveHead);
+  const liveBody = el('div', null, 'msg-body');
+  liveBody.appendChild(el('span', t('chatThinking'), 'stream-placeholder'));
+  liveBubble.appendChild(liveBody);
+  box.appendChild(liveBubble);
+  box.scrollTop = box.scrollHeight;
+
+  let streamedText = '';
+  let rafId = null;
+  let donePayload = null;
+
+  const isNearBottom = () => (box.scrollHeight - box.scrollTop - box.clientHeight) < 96;
+  const flushRender = () => {
+    rafId = null;
+    if (currentTopic !== targetTopic || currentConcept !== targetConcept) return;
+    const stick = isNearBottom();
+    renderFormattedText(liveBody, streamedText);
+    if (stick) box.scrollTop = box.scrollHeight;
+  };
+  const scheduleRender = () => {
+    if (rafId !== null) return;
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(flushRender);
+    } else {
+      flushRender();
+    }
+  };
+
+  const handleFrame = (frame) => {
+    let payload = {};
+    try {
+      payload = JSON.parse(frame.data);
+    } catch (_) {
+      return;
+    }
+    if (frame.event === 'delta') {
+      if (typeof payload.text === 'string' && payload.text) {
+        if (!streamedText) {
+          badge.textContent = t('chatStreaming');
+          badge.className = 'badge mapped';
+        }
+        streamedText += payload.text;
+        scheduleRender();
+      }
+    } else if (frame.event === 'done') {
+      donePayload = payload;
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (currentTopic === targetTopic && currentConcept === targetConcept) {
+        const finalText = (payload.tutor_message && payload.tutor_message.content) || streamedText;
+        renderFormattedText(liveBody, finalText);
+        liveBubble.classList.remove('streaming');
+        box.scrollTop = box.scrollHeight;
+      }
+    } else if (frame.event === 'error') {
+      throw new Error(payload.error || 'Erro ao chamar Tutor Antigravity');
+    }
+  };
+
   try {
-    const res = await fetch('/api/chat', {
+    const res = await fetch('/api/chat/stream', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream'
+      },
       body: JSON.stringify({
-        topic_slug: currentTopic,
-        concept_slug: currentConcept,
+        topic_slug: targetTopic,
+        concept_slug: targetConcept,
         message: text,
-        confidence: chatConfidence,
+        confidence: sentConfidence,
         lang: appLang
       })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Erro ao chamar Tutor Antigravity');
+    if (!res.ok) {
+      let errMsg = 'Erro ao chamar Tutor Antigravity';
+      try {
+        const data = await res.json();
+        if (data && data.error) errMsg = data.error;
+      } catch (_) {}
+      throw new Error(errMsg);
+    }
+
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let sseBuffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        sseBuffer += decoder.decode(value, { stream: true });
+        const parsed = parseSseFrames(sseBuffer);
+        sseBuffer = parsed.rest;
+        for (const frame of parsed.frames) handleFrame(frame);
+      }
+      sseBuffer += decoder.decode();
+      if (sseBuffer.trim()) {
+        const parsed = parseSseFrames(sseBuffer + '\n\n');
+        for (const frame of parsed.frames) handleFrame(frame);
+      }
+    } else {
+      const rawText = await res.text();
+      const parsed = parseSseFrames(rawText + '\n\n');
+      for (const frame of parsed.frames) handleFrame(frame);
+    }
+
+    if (!donePayload) {
+      throw new Error('Stream encerrado antes da conclusão da resposta do tutor.');
+    }
+
     chatConfidence = '';
     document.querySelectorAll('.conf-btn[data-scope="chat"]').forEach(b => b.classList.remove('selected'));
-    await selectConcept(currentConcept);
+    if (currentTopic === targetTopic && currentConcept === targetConcept) {
+      await selectConcept(currentConcept);
+    }
     const stRes = await fetch('/api/status');
     statusData = await stRes.json();
     renderSidebar();
   } catch (err) {
-    optimistic.push({ role: 'system', content: 'Erro: ' + err.message });
-    renderChatMessages(optimistic);
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (currentTopic === targetTopic && currentConcept === targetConcept) {
+      if (streamedText) {
+        renderFormattedText(liveBody, streamedText);
+        liveBubble.classList.remove('streaming');
+        const errBubble = el('div', t('errorPrefix') + err.message, 'msg system');
+        box.appendChild(errBubble);
+        box.scrollTop = box.scrollHeight;
+      } else {
+        optimistic.push({ role: 'system', content: t('errorPrefix') + err.message });
+        renderChatMessages(optimistic);
+      }
+    }
   } finally {
     chatSending = false;
     sendBtn.disabled = false;
@@ -2986,6 +3154,7 @@ const I18N = {
     chatHeadTitle: 'Tutor Antigravity',
     chatReady: 'Pronto',
     chatThinking: 'Pensando...',
+    chatStreaming: 'Respondendo...',
     sessionPrefix: 'Antigravity MCP · sessão ',
     newSessionMeta: 'Nova sessão Antigravity MCP neste conceito',
     chatWelcome: 'Responda a pergunta de autoexplicação da aula ou mande qualquer dúvida. O chat fala direto com seu Tutor Antigravity via MCP.',
@@ -3085,6 +3254,7 @@ const I18N = {
     chatHeadTitle: 'Antigravity Tutor',
     chatReady: 'Ready',
     chatThinking: 'Thinking...',
+    chatStreaming: 'Streaming...',
     sessionPrefix: 'Antigravity MCP · session ',
     newSessionMeta: 'New Antigravity MCP session for this concept',
     chatWelcome: 'Answer the lesson self-explanation prompt or ask any question. This chat connects straight to your local Antigravity Tutor over MCP.',

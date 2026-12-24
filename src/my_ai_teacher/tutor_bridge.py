@@ -1,9 +1,9 @@
 """Bridge between the localhost Web Classroom and the authenticated Antigravity CLI tutor.
 
-Spawns headless `agy -p --output-format json` turns bound to the concept's
-`tutor_conversation_id` so the browser chat speaks directly to the user's
-Antigravity agent (with access to the `my-ai-teacher` MCP server) using zero external
-Python dependencies.
+Spawns headless `agy -p --output-format stream-json` (for SSE streaming) or
+`--output-format json` turns bound to the concept's `tutor_conversation_id` so the
+browser chat speaks directly to the user's Antigravity agent (with access to the
+`my-ai-teacher` MCP server) using zero external Python dependencies.
 """
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from my_ai_teacher.db import TutorDB
 from my_ai_teacher.gate import ValidationError
@@ -28,6 +29,7 @@ class BridgeResponse:
 
 
 RunnerFn = Callable[[list[str], dict[str, str], int], subprocess.CompletedProcess[str]]
+StreamRunnerFn = Callable[[list[str], dict[str, str], int], Iterator[str]]
 
 
 def _default_runner(
@@ -41,6 +43,86 @@ def _default_runner(
         timeout=timeout,
         check=False,
     )
+
+
+def _default_stream_runner(
+    cmd: list[str], env: dict[str, str], timeout: int
+) -> Iterator[str]:
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+    except OSError as exc:
+        raise RuntimeError(f"Failed to launch Antigravity CLI: {exc}") from exc
+
+    stderr_chunks: list[str] = []
+
+    def _drain_stderr() -> None:
+        if proc.stderr is None:
+            return
+        try:
+            stderr_chunks.append(proc.stderr.read())
+        except OSError:
+            pass
+
+    stderr_thread = threading.Thread(target=_drain_stderr, daemon=True)
+    stderr_thread.start()
+
+    timed_out = threading.Event()
+
+    def _on_timeout() -> None:
+        timed_out.set()
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+    timer = threading.Timer(timeout, _on_timeout)
+    timer.daemon = True
+    timer.start()
+
+    try:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            yield line
+        proc.wait()
+        timer.cancel()
+        stderr_thread.join(timeout=2)
+        if timed_out.is_set():
+            raise RuntimeError(f"Antigravity tutor timed out after {timeout}s.")
+        if proc.returncode != 0:
+            err = "".join(stderr_chunks).strip()
+            raise RuntimeError(
+                f"Antigravity tutor call failed (exit {proc.returncode}): {err[:400]}"
+            )
+    finally:
+        timer.cancel()
+        if proc.poll() is None:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+        if proc.stdout is not None:
+            try:
+                proc.stdout.close()
+            except OSError:
+                pass
+        if proc.stderr is not None:
+            try:
+                proc.stderr.close()
+            except OSError:
+                pass
 
 
 def _extract_json_object(text: str) -> dict[str, Any]:
@@ -80,10 +162,12 @@ class AntigravityTutorBridge:
         agy_bin: str | None = None,
         timeout_seconds: int = 120,
         runner: RunnerFn | None = None,
+        stream_runner: StreamRunnerFn | None = None,
     ) -> None:
         self.agy_bin = agy_bin or shutil.which("agy") or os.path.expanduser("~/.local/bin/agy")
         self.timeout_seconds = timeout_seconds
         self.runner = runner or _default_runner
+        self.stream_runner = stream_runner
 
     def _invoke(
         self,
@@ -127,6 +211,106 @@ class AntigravityTutorBridge:
             raise RuntimeError("Antigravity tutor returned an empty response.")
         conv_id = str(payload.get("conversation_id") or conversation_id or "").strip()
         return BridgeResponse(reply=reply, conversation_id=conv_id, raw=payload)
+
+    def _invoke_stream(
+        self,
+        prompt: str,
+        db_path: str,
+        conversation_id: str = "",
+    ) -> Iterator[tuple[str, Any]]:
+        if self.stream_runner is None and self.runner is not _default_runner:
+            res = self._invoke(prompt, db_path=db_path, conversation_id=conversation_id)
+            yield ("delta", {"text": res.reply})
+            yield ("result", res)
+            return
+
+        stream_runner = self.stream_runner or _default_stream_runner
+        if not self.agy_bin or (
+            stream_runner is _default_stream_runner and not os.path.exists(self.agy_bin)
+        ):
+            raise RuntimeError(
+                f"Antigravity CLI ('agy') not found at '{self.agy_bin}'. "
+                "Install Antigravity CLI or set MY_AI_TEACHER_AGY_BIN."
+            )
+        cmd = [
+            self.agy_bin,
+            "-p",
+            prompt,
+            "--output-format",
+            "stream-json",
+            "--disable-slash-commands",
+        ]
+        if conversation_id:
+            cmd.extend(["--conversation", conversation_id])
+
+        env = os.environ.copy()
+        env["MY_AI_TEACHER_DB"] = db_path
+
+        conv_id = conversation_id
+        accumulated: list[str] = []
+        last_step_index: int | None = None
+        final_response: str | None = None
+        raw_result: dict[str, Any] = {}
+
+        for raw_line in stream_runner(cmd, env, self.timeout_seconds):
+            line = raw_line.strip()
+            if not line or not line.startswith("{"):
+                continue
+            try:
+                evt = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(evt, dict):
+                continue
+
+            etype = evt.get("event")
+            if etype == "init":
+                cid = str(evt.get("conversation_id") or "").strip()
+                if cid:
+                    conv_id = cid
+            elif etype == "step_update":
+                su = evt.get("step_update")
+                if not isinstance(su, dict):
+                    continue
+                cid = str(su.get("conversation_id") or "").strip()
+                if cid:
+                    conv_id = cid
+                if su.get("step_type") == "agent_response":
+                    delta = su.get("text_delta")
+                    if isinstance(delta, str) and delta:
+                        step_idx = su.get("step_index")
+                        if (
+                            last_step_index is not None
+                            and step_idx is not None
+                            and step_idx != last_step_index
+                            and accumulated
+                        ):
+                            joined = "".join(accumulated)
+                            if not joined.endswith("\n\n"):
+                                sep = "\n" if joined.endswith("\n") else "\n\n"
+                                accumulated.append(sep)
+                                yield ("delta", {"text": sep})
+                        last_step_index = step_idx
+                        accumulated.append(delta)
+                        yield ("delta", {"text": delta})
+            elif etype == "result":
+                res = evt.get("result")
+                if not isinstance(res, dict):
+                    continue
+                raw_result = res
+                cid = str(res.get("conversation_id") or "").strip()
+                if cid:
+                    conv_id = cid
+                if str(res.get("status") or "").upper() == "ERROR" or res.get("error"):
+                    err_msg = str(res.get("error") or "Antigravity tutor returned an error.").strip()
+                    raise RuntimeError(err_msg)
+                if isinstance(res.get("response"), str):
+                    final_response = res["response"].strip()
+
+        reply = final_response if final_response else "".join(accumulated).strip()
+        if not reply:
+            raise RuntimeError("Antigravity tutor returned an empty response.")
+        yield ("result", BridgeResponse(reply=reply, conversation_id=conv_id, raw=raw_result))
 
     def _normalize_lang(self, lang: str) -> str:
         return "en" if str(lang or "").strip().lower().startswith("en") else "pt-BR"
@@ -198,7 +382,7 @@ class AntigravityTutorBridge:
             f"MENSAGEM DO ALUNO{conf_line}:\n{user_message}"
         )
 
-    def send_chat(
+    def _prepare_chat_turn(
         self,
         db: TutorDB,
         topic_slug: str,
@@ -206,7 +390,7 @@ class AntigravityTutorBridge:
         user_message: str,
         confidence: str = "",
         lang: str = "pt-BR",
-    ) -> dict[str, Any]:
+    ) -> tuple[dict[str, Any], str, str]:
         db.require_valid_dag(topic_slug)
         norm_lang = self._normalize_lang(lang)
         detail = db.concept_detail(topic_slug, concept_slug)
@@ -245,8 +429,18 @@ class AntigravityTutorBridge:
                 detail, user_message, confidence=confidence, lang=norm_lang
             )
 
-        result = self._invoke(prompt, db_path=str(db.path), conversation_id=conv_id)
-        if result.conversation_id and result.conversation_id != conv_id:
+        return user_row, conv_id, prompt
+
+    def _finalize_chat_turn(
+        self,
+        db: TutorDB,
+        topic_slug: str,
+        concept_slug: str,
+        prev_conv_id: str,
+        result: BridgeResponse,
+        user_row: dict[str, Any],
+    ) -> dict[str, Any]:
+        if result.conversation_id and result.conversation_id != prev_conv_id:
             db.set_concept_conversation_id(topic_slug, concept_slug, result.conversation_id)
 
         tutor_row = db.add_chat_message(topic_slug, concept_slug, "tutor", result.reply)
@@ -260,6 +454,51 @@ class AntigravityTutorBridge:
             "conversation_id": result.conversation_id,
             "concept": updated["concept"],
         }
+
+    def send_chat(
+        self,
+        db: TutorDB,
+        topic_slug: str,
+        concept_slug: str,
+        user_message: str,
+        confidence: str = "",
+        lang: str = "pt-BR",
+    ) -> dict[str, Any]:
+        user_row, conv_id, prompt = self._prepare_chat_turn(
+            db, topic_slug, concept_slug, user_message, confidence=confidence, lang=lang
+        )
+        result = self._invoke(prompt, db_path=str(db.path), conversation_id=conv_id)
+        return self._finalize_chat_turn(
+            db, topic_slug, concept_slug, conv_id, result, user_row
+        )
+
+    def send_chat_stream(
+        self,
+        db: TutorDB,
+        topic_slug: str,
+        concept_slug: str,
+        user_message: str,
+        confidence: str = "",
+        lang: str = "pt-BR",
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
+        user_row, conv_id, prompt = self._prepare_chat_turn(
+            db, topic_slug, concept_slug, user_message, confidence=confidence, lang=lang
+        )
+        yield ("start", {"user_message": user_row})
+        final_result: BridgeResponse | None = None
+        for event_name, payload in self._invoke_stream(
+            prompt, db_path=str(db.path), conversation_id=conv_id
+        ):
+            if event_name == "delta":
+                yield ("delta", payload)
+            elif event_name == "result":
+                final_result = payload
+        if final_result is None:
+            raise RuntimeError("Antigravity tutor stream ended without a final response.")
+        done_payload = self._finalize_chat_turn(
+            db, topic_slug, concept_slug, conv_id, final_result, user_row
+        )
+        yield ("done", done_payload)
 
     def generate_lesson(
         self,

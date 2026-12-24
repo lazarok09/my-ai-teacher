@@ -594,6 +594,267 @@ console.log('MARKDOWN_TEST_OK');
         self.assertIn("lpTitle: 'Layout & Widths'", HTML_APP)
         self.assertIn("retest_cleared", HTML_APP)
         self.assertIn("lang: appLang", HTML_APP)
+        self.assertIn("/api/chat/stream", HTML_APP)
+        self.assertIn("function parseSseFrames(", HTML_APP)
+        self.assertIn("chatStreaming: 'Streaming...'", HTML_APP)
+
+    def test_chat_stream_sse_emits_deltas_persists_and_preserves_track_a(self) -> None:
+        card_id = self.db.add_card(
+            "nextjs-adv", "rsc-boundaries", "O que 'use client' cria?", "Fronteira de módulo"
+        )
+        card_before = self.db.get_card(card_id)
+        invoked_cmds: list[list[str]] = []
+
+        def fake_stream_runner(cmd: list[str], env: dict[str, str], timeout: int):
+            invoked_cmds.append(cmd)
+            if "--conversation" in cmd:
+                conv_id = cmd[cmd.index("--conversation") + 1]
+                events = [
+                    {"event": "init", "conversation_id": conv_id},
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "conversation_id": conv_id,
+                            "step_index": 1,
+                            "state": "ACTIVE",
+                            "step_type": "agent_response",
+                            "text_delta": "Exato! ",
+                        },
+                    },
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "conversation_id": conv_id,
+                            "step_index": 1,
+                            "state": "DONE",
+                            "step_type": "agent_response",
+                            "text_delta": "Agora teste o caso de borda.",
+                        },
+                    },
+                    {
+                        "event": "result",
+                        "result": {
+                            "conversation_id": conv_id,
+                            "status": "SUCCESS",
+                            "response": "Exato! Agora teste o caso de borda.",
+                        },
+                    },
+                ]
+            else:
+                conv_id = "conv-sse-123"
+                events = [
+                    {"event": "init", "conversation_id": conv_id},
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "conversation_id": conv_id,
+                            "step_index": 0,
+                            "state": "DONE",
+                            "step_type": "user_input",
+                        },
+                    },
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "conversation_id": conv_id,
+                            "step_index": 1,
+                            "state": "ACTIVE",
+                            "step_type": "agent_response",
+                            "text_delta": "Boa ",
+                        },
+                    },
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "conversation_id": conv_id,
+                            "step_index": 1,
+                            "state": "DONE",
+                            "step_type": "agent_response",
+                            "text_delta": "resposta!",
+                        },
+                    },
+                    {
+                        "event": "result",
+                        "result": {
+                            "conversation_id": conv_id,
+                            "status": "SUCCESS",
+                            "response": "Boa resposta!",
+                        },
+                    },
+                ]
+            for ev in events:
+                yield json.dumps(ev) + "\n"
+
+        def parse_sse(raw: str) -> list[tuple[str, dict]]:
+            frames = []
+            for block in raw.strip().split("\n\n"):
+                ev_name = "message"
+                data_lines = []
+                for line in block.splitlines():
+                    if line.startswith("event:"):
+                        ev_name = line.split(":", 1)[1].strip()
+                    elif line.startswith("data:"):
+                        data_lines.append(line.split(":", 1)[1].strip())
+                if data_lines:
+                    frames.append((ev_name, json.loads("\n".join(data_lines))))
+            return frames
+
+        bridge = AntigravityTutorBridge(agy_bin="/fake/agy", stream_runner=fake_stream_runner)
+        server = create_server(self.db, host="127.0.0.1", port=0, tutor_bridge=bridge)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            req1 = Request(
+                f"{base}/api/chat/stream",
+                data=json.dumps(
+                    {
+                        "topic_slug": "nextjs-adv",
+                        "concept_slug": "rsc-boundaries",
+                        "message": "Server Component roda no servidor.",
+                        "confidence": "sure",
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json", "Accept": "text/event-stream"},
+                method="POST",
+            )
+            with urlopen(req1, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertTrue(resp.headers.get("Content-Type", "").startswith("text/event-stream"))
+                raw1 = resp.read().decode("utf-8")
+
+            events1 = parse_sse(raw1)
+            names1 = [e[0] for e in events1]
+            self.assertEqual(names1, ["start", "delta", "delta", "done"])
+            self.assertEqual("".join(p["text"] for n, p in events1 if n == "delta"), "Boa resposta!")
+            self.assertEqual(events1[-1][1]["conversation_id"], "conv-sse-123")
+            self.assertEqual(events1[-1][1]["tutor_message"]["content"], "Boa resposta!")
+            self.assertIn("stream-json", invoked_cmds[0])
+            self.assertNotIn("--conversation", invoked_cmds[0])
+
+            # Second turn reuses conversation_id
+            req2 = Request(
+                f"{base}/api/chat/stream",
+                data=json.dumps(
+                    {
+                        "topic_slug": "nextjs-adv",
+                        "concept_slug": "rsc-boundaries",
+                        "message": "E o client component hidrata no browser.",
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(req2, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                raw2 = resp.read().decode("utf-8")
+
+            events2 = parse_sse(raw2)
+            self.assertEqual([e[0] for e in events2], ["start", "delta", "delta", "done"])
+            self.assertIn("--conversation", invoked_cmds[1])
+            self.assertIn("conv-sse-123", invoked_cmds[1])
+
+            detail = self.db.concept_detail("nextjs-adv", "rsc-boundaries")
+            self.assertEqual(len(detail["chat_messages"]), 4)
+            self.assertEqual(detail["concept"]["tutor_conversation_id"], "conv-sse-123")
+
+            # Track A FSRS card must be untouched by SSE chat turns
+            card_after = self.db.get_card(card_id)
+            self.assertEqual(card_before["stability"], card_after["stability"])
+            self.assertEqual(card_before["reps"], card_after["reps"])
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_chat_stream_sse_handles_validation_and_mid_stream_errors(self) -> None:
+        def error_stream_runner(cmd: list[str], env: dict[str, str], timeout: int):
+            yield json.dumps(
+                {
+                    "event": "result",
+                    "result": {"status": "ERROR", "error": "upstream model failure"},
+                }
+            ) + "\n"
+
+        bridge = AntigravityTutorBridge(agy_bin="/fake/agy", stream_runner=error_stream_runner)
+        server = create_server(self.db, host="127.0.0.1", port=0, tutor_bridge=bridge)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            # Empty message returns 400 JSON before SSE starts
+            with self.assertRaises(HTTPError) as ctx:
+                _req(
+                    f"{base}/api/chat/stream",
+                    method="POST",
+                    body={
+                        "topic_slug": "nextjs-adv",
+                        "concept_slug": "rsc-boundaries",
+                        "message": "   ",
+                    },
+                )
+            self.assertEqual(ctx.exception.code, 400)
+
+            # Mid-stream error surfaces as SSE error event
+            status, raw = _req(
+                f"{base}/api/chat/stream",
+                method="POST",
+                body={
+                    "topic_slug": "nextjs-adv",
+                    "concept_slug": "rsc-boundaries",
+                    "message": "Oi tutor",
+                },
+            )
+            self.assertEqual(status, 200)
+            self.assertIn("event: start", raw)
+            self.assertIn("event: error", raw)
+            self.assertIn("upstream model failure", raw)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_js_sse_frame_parser_handles_chunk_boundaries(self) -> None:
+        node_bin = shutil.which("node")
+        if not node_bin:
+            return
+        match = re.search(r"<script>(.*)</script>", HTML_APP, re.DOTALL)
+        self.assertIsNotNone(match)
+        assert match is not None
+        script_src = match.group(1)
+        start = script_src.index("function parseSseFrames(")
+        end = script_src.index("async function sendChatMessage(")
+        parser_src = script_src[start:end]
+
+        js_harness = f"""
+const vm = require('vm');
+const sandbox = {{}};
+vm.runInNewContext({json.dumps(parser_src)}, sandbox);
+const assert = (c, m) => {{ if (!c) throw new Error(m); }};
+
+const c1 = 'event: delta\\r\\ndata: {{"text":"Oi "}}\\r\\n\\r\\nevent: del';
+const r1 = sandbox.parseSseFrames(c1);
+assert(r1.frames.length === 1, 'expected 1 complete frame');
+assert(r1.frames[0].event === 'delta', 'expected delta event');
+assert(JSON.parse(r1.frames[0].data).text === 'Oi ', 'expected Oi ');
+
+const c2 = r1.rest + 'ta\\ndata: {{"text":"mundo"}}\\n\\nevent: done\\ndata: {{"ok":true}}\\n\\n';
+const r2 = sandbox.parseSseFrames(c2);
+assert(r2.frames.length === 2, 'expected 2 frames in second chunk');
+assert(r2.frames[0].event === 'delta' && JSON.parse(r2.frames[0].data).text === 'mundo', 'expected mundo');
+assert(r2.frames[1].event === 'done' && JSON.parse(r2.frames[1].data).ok === true, 'expected done');
+assert(r2.rest === '', 'expected empty rest');
+console.log('SSE_PARSER_OK');
+"""
+        proc = subprocess.run(
+            [node_bin, "-e", js_harness],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"Node SSE parser test failed:\n{proc.stderr}\n{proc.stdout}")
+        self.assertIn("SSE_PARSER_OK", proc.stdout)
 
 
 if __name__ == "__main__":
