@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from desira.db import TutorDB
+    from my_ai_teacher.db import TutorDB
 
 VALID_STAGES: tuple[str, ...] = (
     "unseen",

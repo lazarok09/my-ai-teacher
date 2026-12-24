@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "desira"
+name = "my-ai-teacher"
 version = "0.2.0"
 description = "Evidence-based, red-teamed personal AI learning framework with SQLite, FSRS-5, constructive practice, and a localhost refutational quiz UI."
 readme = "README.md"
@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.scripts]
-desira = "desira.cli:main"
+my-ai-teacher = "my_ai_teacher.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

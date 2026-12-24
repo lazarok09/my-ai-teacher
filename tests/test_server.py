@@ -6,9 +6,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from desira.cli import main as cli_main
-from desira.db import TutorDB
-from desira.server import create_server
+from my_ai_teacher.cli import main as cli_main
+from my_ai_teacher.db import TutorDB
+from my_ai_teacher.server import create_server
 
 
 class TestLocalhostServerAndCLI(unittest.TestCase):
@@ -72,7 +72,7 @@ class TestLocalhostServerAndCLI(unittest.TestCase):
     def test_serves_html_ui_and_status(self) -> None:
         status, html = self._get("/")
         self.assertEqual(status, 200)
-        self.assertIn("desira", html)
+        self.assertIn("my-ai-teacher", html)
         self.assertIn("Chute", html)
 
         status_api, body = self._get("/api/status")

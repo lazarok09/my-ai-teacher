@@ -12,7 +12,7 @@ Este documento registra exatamente **o que foi proposto inicialmente, o que queb
   1. **Split-brain:** dois bancos de estado independentes (SQLite do MCP vs. `.supertutor/*.json`) divergem em poucos turnos.
   2. **Bloat global:** `tutor-mcp` registra ~70–71 tools MCP, degradando seleção de ferramentas no Antigravity.
   3. **Supply-chain:** distribuição padrão via `curl | sh` de binário solo sem auditoria.
-* **Decisão final:** Um único pacote Python 3.12 stdlib-only (`desira`) com banco SQLite WAL local (`~/.local/share/desira/tutor.db`), zero dependências externas e 100% auditável.
+* **Decisão final:** Um único pacote Python 3.12 stdlib-only (`my-ai-teacher`) com banco SQLite WAL local (`~/.local/share/my-ai-teacher/tutor.db`), zero dependências externas e 100% auditável.
 
 ### ADR-02: Rejeitar Subagente Verifier por Turno → Critic Apenas nas Fronteiras (Mesmo Nível de Modelo)
 * **Proposta original:** Rodar subagente `flash` em *todo* turno para checar resposta vazada e sycophancy.
@@ -62,7 +62,7 @@ Este documento registra exatamente **o que foi proposto inicialmente, o que queb
 ### ADR-08: Rejeitar HTML Estático `file://` → Micro-Servidor `127.0.0.1` Gravando Direto no SQLite
 * **Proposta anterior:** Gerar `.html` offline e importar JSON de volta manualmente na CLI.
 * **Falha encontrada:** Sandbox `file://` bloqueia escrita em SQLite; atrito manual de export/import mata aderência em <14 dias.
-* **Decisão final:** `desira serve` sobe um servidor Python stdlib estritamente em `127.0.0.1` que renderiza a UI interativa e persiste revisões FSRS e respostas de quiz diretamente no SQLite.
+* **Decisão final:** `my-ai-teacher serve` sobe um servidor Python stdlib estritamente em `127.0.0.1` que renderiza a UI interativa e persiste revisões FSRS e respostas de quiz diretamente no SQLite.
 
 ### ADR-09: Qualificar Interleaving, Autoexplicação, Confiança e Log de Erros
 * **Interleaving** (Brunmair & Richter, 2019: $g = 0.42$, palavras $g = -0.39$): restrito a conceitos **já adquiridos e confundíveis entre si** (nunca na 1ª exposição ou vocabulário).

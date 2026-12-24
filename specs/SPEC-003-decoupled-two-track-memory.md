@@ -1,9 +1,9 @@
 # SPEC-003: Decoupled Two-Track Memory (Track A FSRS-5 vs. Track B Transfer)
 
 - **Status:** Implemented (v1) · v2 Planned
-- **Empirical Anchors:** [`BJORK-1992`](../docs/REFERENCES.md#1-bjork--bjork--desirable-difficulties-disuse-theory--metacognition), [`YE-2022`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`DUNLOSKY-2013`](../docs/REFERENCES.md#3-cognitive-load-scaffolding-self-explanation--interleaving), [`BUTLER-2011`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`MAURYA-2025`](../docs/REFERENCES.md#2-llm-tutoring-rcts-pedagogical-alignment--failure-modes)
+- **Empirical Anchors:** [`BJORK-1992`](../docs/REFERENCES.md#1-bjork--bjork--my-ai-teacherble-difficulties-disuse-theory--metacognition), [`YE-2022`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`DUNLOSKY-2013`](../docs/REFERENCES.md#3-cognitive-load-scaffolding-self-explanation--interleaving), [`BUTLER-2011`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`MAURYA-2025`](../docs/REFERENCES.md#2-llm-tutoring-rcts-pedagogical-alignment--failure-modes)
 - **Reference Codebase:** [open-spaced-repetition/fsrs4anki](https://github.com/open-spaced-repetition/fsrs4anki) · [py-fsrs](https://github.com/open-spaced-repetition/py-fsrs)
-- **Implementation:** [fsrs.py](../src/desira/fsrs.py), [db.py](../src/desira/db.py), [cli.py](../src/desira/cli.py)
+- **Implementation:** [fsrs.py](../src/my_ai_teacher/fsrs.py), [db.py](../src/my_ai_teacher/db.py), [cli.py](../src/my_ai_teacher/cli.py)
 - **Automated Tests:** [test_fsrs.py](../tests/test_fsrs.py), [test_db_and_gate.py](../tests/test_db_and_gate.py)
 
 ---
@@ -21,7 +21,7 @@ Under Bjork & Bjork's *New Theory of Disuse* (`BJORK-1992`), spacing maximizes l
 - **REQ-003.5 (Verbatim Error Persistence):** `attempts` **MUST** persist `user_answer_verbatim` plus an optional human-readable `failure_note`, and **MUST NOT** automatically feed LLM-invented misconception taxonomy labels back into distractor generators (`MAURYA-2025`).
 - **REQ-003.6 (Single-Source Local Persistence & Concurrency):** All state **MUST** live in one SQLite database configured with `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA busy_timeout=5000`, and `PRAGMA foreign_keys=ON` so concurrent CLI, localhost HTTP server, and MCP server processes do not fail with transient lock errors.
 - **REQ-003.7 (Explicit Secondary Indexes):** The SQLite schema **MUST** declare explicit secondary indexes on `cards(due_at)`, `cards(concept_id, due_at)`, `attempts(concept_id, track, id)`, `chat_messages(concept_id, id)`, `concept_prereqs(prereq_id, concept_id)`, `facts(topic_id)`, `quiz_items(concept_id)`, and a partial index on pending retests (`concepts(retest_due_at) WHERE retest_due_at IS NOT NULL OR needs_review = 1`).
-- **REQ-003.8 (Read-Only Native FTS5 Full-Text Search):** `TutorDB` **MUST** maintain a native SQLite `FTS5` index (`desira_fts`, tokenizer `unicode61 remove_diacritics 2`) synchronized via triggers across `facts`, `lessons`, `chat_messages`, and `attempts` (including cascade cleanup on `topics`/`concepts` deletes and idempotent backfill for pre-existing databases). Full-text queries **MUST** sanitize syntax-breaking tokens safely, support filtering by topic, concept, entity type, and `failed_only=True` (recurring errors), and **MUST NEVER** mutate Track A FSRS state.
+- **REQ-003.8 (Read-Only Native FTS5 Full-Text Search):** `TutorDB` **MUST** maintain a native SQLite `FTS5` index (`my_ai_teacher_fts`, tokenizer `unicode61 remove_diacritics 2`) synchronized via triggers across `facts`, `lessons`, `chat_messages`, and `attempts` (including cascade cleanup on `topics`/`concepts` deletes and idempotent backfill for pre-existing databases). Full-text queries **MUST** sanitize syntax-breaking tokens safely, support filtering by topic, concept, entity type, and `failed_only=True` (recurring errors), and **MUST NEVER** mutate Track A FSRS state.
 
 ## 3. Acceptance Criteria
 

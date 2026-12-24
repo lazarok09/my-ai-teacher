@@ -1,4 +1,4 @@
-"""Single-source SQLite (WAL) persistence for desira.
+"""Single-source SQLite (WAL) persistence for my-ai-teacher.
 
 Strictly separates Track A (stationary atomic FSRS-5 cards) from Track B
 (constructive attempts, transfer checks, and refutational quizzes).
@@ -14,8 +14,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from desira.fsrs import CardState, Rating, review_card as fsrs_review
-from desira.gate import (
+from my_ai_teacher.fsrs import CardState, Rating, review_card as fsrs_review
+from my_ai_teacher.gate import (
     VALID_STAGES,
     ValidationError,
     validate_concept_promotion,
@@ -40,10 +40,10 @@ def _build_fts_query(raw_query: str) -> str:
 
 
 def default_db_path() -> Path:
-    env_path = os.environ.get("DESIRA_DB")
+    env_path = os.environ.get("MY_AI_TEACHER_DB")
     if env_path:
         return Path(env_path).expanduser()
-    return Path.home() / ".local" / "share" / "desira" / "tutor.db"
+    return Path.home() / ".local" / "share" / "my-ai-teacher" / "tutor.db"
 
 
 def _utc_now(now: datetime | None = None) -> datetime:
@@ -183,7 +183,7 @@ CREATE INDEX IF NOT EXISTS idx_concepts_retest
     WHERE retest_due_at IS NOT NULL OR needs_review = 1;
 
 -- Native FTS5 full-text index across facts, lessons, chat_messages, and attempts
-CREATE VIRTUAL TABLE IF NOT EXISTS desira_fts USING fts5(
+CREATE VIRTUAL TABLE IF NOT EXISTS my_ai_teacher_fts USING fts5(
     entity_type UNINDEXED,
     entity_id UNINDEXED,
     topic_id UNINDEXED,
@@ -194,22 +194,22 @@ CREATE VIRTUAL TABLE IF NOT EXISTS desira_fts USING fts5(
 );
 
 CREATE TRIGGER IF NOT EXISTS trg_facts_fts_ai AFTER INSERT ON facts BEGIN
-    INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+    INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
     VALUES ('fact', NEW.id, NEW.topic_id, NULL, NEW.source, trim(NEW.claim || ' ' || NEW.url_or_ref));
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_facts_fts_ad AFTER DELETE ON facts BEGIN
-    DELETE FROM desira_fts WHERE entity_type = 'fact' AND entity_id = OLD.id;
+    DELETE FROM my_ai_teacher_fts WHERE entity_type = 'fact' AND entity_id = OLD.id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_facts_fts_au AFTER UPDATE ON facts BEGIN
-    DELETE FROM desira_fts WHERE entity_type = 'fact' AND entity_id = OLD.id;
-    INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+    DELETE FROM my_ai_teacher_fts WHERE entity_type = 'fact' AND entity_id = OLD.id;
+    INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
     VALUES ('fact', NEW.id, NEW.topic_id, NULL, NEW.source, trim(NEW.claim || ' ' || NEW.url_or_ref));
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_lessons_fts_ai AFTER INSERT ON lessons BEGIN
-    INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+    INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
     SELECT 'lesson', NEW.id, c.topic_id, NEW.concept_id, NEW.worked_example_title,
            trim(
                NEW.mental_map || ' ' || NEW.worked_example_code || ' ' ||
@@ -220,12 +220,12 @@ CREATE TRIGGER IF NOT EXISTS trg_lessons_fts_ai AFTER INSERT ON lessons BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_lessons_fts_ad AFTER DELETE ON lessons BEGIN
-    DELETE FROM desira_fts WHERE entity_type = 'lesson' AND entity_id = OLD.id;
+    DELETE FROM my_ai_teacher_fts WHERE entity_type = 'lesson' AND entity_id = OLD.id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_lessons_fts_au AFTER UPDATE ON lessons BEGIN
-    DELETE FROM desira_fts WHERE entity_type = 'lesson' AND entity_id = OLD.id;
-    INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+    DELETE FROM my_ai_teacher_fts WHERE entity_type = 'lesson' AND entity_id = OLD.id;
+    INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
     SELECT 'lesson', NEW.id, c.topic_id, NEW.concept_id, NEW.worked_example_title,
            trim(
                NEW.mental_map || ' ' || NEW.worked_example_code || ' ' ||
@@ -236,36 +236,36 @@ CREATE TRIGGER IF NOT EXISTS trg_lessons_fts_au AFTER UPDATE ON lessons BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_chat_fts_ai AFTER INSERT ON chat_messages BEGIN
-    INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+    INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
     SELECT 'chat', NEW.id, c.topic_id, NEW.concept_id, NEW.role, NEW.content
     FROM concepts c WHERE c.id = NEW.concept_id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_chat_fts_ad AFTER DELETE ON chat_messages BEGIN
-    DELETE FROM desira_fts WHERE entity_type = 'chat' AND entity_id = OLD.id;
+    DELETE FROM my_ai_teacher_fts WHERE entity_type = 'chat' AND entity_id = OLD.id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_chat_fts_au AFTER UPDATE ON chat_messages BEGIN
-    DELETE FROM desira_fts WHERE entity_type = 'chat' AND entity_id = OLD.id;
-    INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+    DELETE FROM my_ai_teacher_fts WHERE entity_type = 'chat' AND entity_id = OLD.id;
+    INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
     SELECT 'chat', NEW.id, c.topic_id, NEW.concept_id, NEW.role, NEW.content
     FROM concepts c WHERE c.id = NEW.concept_id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_attempts_fts_ai AFTER INSERT ON attempts BEGIN
-    INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+    INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
     SELECT 'attempt', NEW.id, c.topic_id, NEW.concept_id, NEW.track,
            trim(NEW.prompt || ' ' || NEW.user_answer_verbatim || ' ' || NEW.failure_note)
     FROM concepts c WHERE c.id = NEW.concept_id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_attempts_fts_ad AFTER DELETE ON attempts BEGIN
-    DELETE FROM desira_fts WHERE entity_type = 'attempt' AND entity_id = OLD.id;
+    DELETE FROM my_ai_teacher_fts WHERE entity_type = 'attempt' AND entity_id = OLD.id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_attempts_fts_au AFTER UPDATE ON attempts BEGIN
-    DELETE FROM desira_fts WHERE entity_type = 'attempt' AND entity_id = OLD.id;
-    INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+    DELETE FROM my_ai_teacher_fts WHERE entity_type = 'attempt' AND entity_id = OLD.id;
+    INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
     SELECT 'attempt', NEW.id, c.topic_id, NEW.concept_id, NEW.track,
            trim(NEW.prompt || ' ' || NEW.user_answer_verbatim || ' ' || NEW.failure_note)
     FROM concepts c WHERE c.id = NEW.concept_id;
@@ -273,11 +273,11 @@ END;
 
 -- ON DELETE CASCADE in SQLite does not fire child triggers; clean up FTS rows explicitly
 CREATE TRIGGER IF NOT EXISTS trg_topics_fts_ad AFTER DELETE ON topics BEGIN
-    DELETE FROM desira_fts WHERE topic_id = OLD.id;
+    DELETE FROM my_ai_teacher_fts WHERE topic_id = OLD.id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_concepts_fts_ad AFTER DELETE ON concepts BEGIN
-    DELETE FROM desira_fts WHERE concept_id = OLD.id;
+    DELETE FROM my_ai_teacher_fts WHERE concept_id = OLD.id;
 END;
 """
 
@@ -320,17 +320,17 @@ class TutorDB:
 
     def rebuild_fts(self) -> None:
         """Idempotently rebuild the FTS5 index from canonical tables."""
-        self.conn.execute("DELETE FROM desira_fts")
+        self.conn.execute("DELETE FROM my_ai_teacher_fts")
         self.conn.execute(
             """
-            INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+            INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
             SELECT 'fact', f.id, f.topic_id, NULL, f.source, trim(f.claim || ' ' || f.url_or_ref)
             FROM facts f
             """
         )
         self.conn.execute(
             """
-            INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+            INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
             SELECT 'lesson', l.id, c.topic_id, l.concept_id, l.worked_example_title,
                    trim(
                        l.mental_map || ' ' || l.worked_example_code || ' ' ||
@@ -343,7 +343,7 @@ class TutorDB:
         )
         self.conn.execute(
             """
-            INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+            INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
             SELECT 'chat', m.id, c.topic_id, m.concept_id, m.role, m.content
             FROM chat_messages m
             JOIN concepts c ON c.id = m.concept_id
@@ -351,7 +351,7 @@ class TutorDB:
         )
         self.conn.execute(
             """
-            INSERT INTO desira_fts (entity_type, entity_id, topic_id, concept_id, title, body)
+            INSERT INTO my_ai_teacher_fts (entity_type, entity_id, topic_id, concept_id, title, body)
             SELECT 'attempt', a.id, c.topic_id, a.concept_id, a.track,
                    trim(a.prompt || ' ' || a.user_answer_verbatim || ' ' || a.failure_note)
             FROM attempts a
@@ -921,6 +921,15 @@ class TutorDB:
             now=ts,
         )
         updated_concept = self.get_concept(row["topic_slug"], row["concept_slug"])
+        if updated_concept["stage"] == "unseen":
+            next_stage = "guided" if (passed and confidence != "guess") else "mapped"
+            updated_concept = self.promote_concept(
+                row["topic_slug"], row["concept_slug"], next_stage, now=ts
+            )
+        elif updated_concept["stage"] == "mapped" and passed and confidence != "guess":
+            updated_concept = self.promote_concept(
+                row["topic_slug"], row["concept_slug"], "guided", now=ts
+            )
         retest_cleared = bool(
             prior_retest_dt is not None and updated_concept["retest_due_at"] is None
         )
@@ -1235,16 +1244,16 @@ class TutorDB:
                    COALESCE(c.slug, '') AS concept_slug,
                    COALESCE(c.title, '') AS concept_title,
                    f.title,
-                   snippet(desira_fts, 5, '[', ']', '...', 18) AS snippet,
-                   bm25(desira_fts) AS rank,
+                   snippet(my_ai_teacher_fts, 5, '[', ']', '...', 18) AS snippet,
+                   bm25(my_ai_teacher_fts) AS rank,
                    a.passed AS attempt_passed,
                    a.confidence AS attempt_confidence,
                    a.failure_note AS attempt_failure_note
-            FROM desira_fts f
+            FROM my_ai_teacher_fts f
             JOIN topics t ON t.id = f.topic_id
             LEFT JOIN concepts c ON c.id = f.concept_id
             LEFT JOIN attempts a ON f.entity_type = 'attempt' AND a.id = f.entity_id
-            WHERE desira_fts MATCH ?
+            WHERE my_ai_teacher_fts MATCH ?
         """
         params: list[Any] = [fts_query]
 

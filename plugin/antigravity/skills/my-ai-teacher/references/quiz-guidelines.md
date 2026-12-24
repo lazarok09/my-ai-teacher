@@ -1,6 +1,6 @@
 # Track B — Psychometric Quiz Generation Guidelines
 
-Use this reference whenever generating quiz items via `desira add-quiz-item`.
+Use this reference whenever generating quiz items via `my-ai-teacher add-quiz-item`.
 
 ## 1. Option Count (Anti-Lure-Implantation Rule)
 - **Standard mode (`standard` — default for `technical` and `general` topics):**

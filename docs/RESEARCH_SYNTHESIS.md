@@ -1,6 +1,6 @@
 # Síntese de Evidência Científica — Ensino com LLMs, Ciência Cognitiva e Psicometria
 
-Este documento registra a base empírica (2001–2026) que fundamenta o `desira`, incluindo **tanto os efeitos positivos quanto as condições de contorno onde cada técnica falha ou reverte**.
+Este documento registra a base empírica (2001–2026) que fundamenta o `my-ai-teacher`, incluindo **tanto os efeitos positivos quanto as condições de contorno onde cada técnica falha ou reverte**.
 
 ---
 
@@ -38,7 +38,7 @@ Este documento registra a base empírica (2001–2026) que fundamenta o `desira`
 
 ## 2. Ciência Cognitiva: Efeitos Reais e Suas Condições de Contorno
 
-| Técnica | Efeito Principal | Condição de Contorno / Onde Reverte | Regra no `desira` |
+| Técnica | Efeito Principal | Condição de Contorno / Onde Reverte | Regra no `my-ai-teacher` |
 | :--- | :--- | :--- | :--- |
 | **ICAP** (Chi & Wylie, 2014) | $\text{Interactive} > \text{Constructive} > \text{Active} > \text{Passive}$ | Marcar múltipla escolha é *Active* (reconhecimento), inferior à geração de código/texto/prova (*Constructive*). | Prática construtiva é o padrão; MCQ só como complemento diagnóstico rápido ou treino literal de prova. |
 | **Prática de Recuperação** (Dunlosky et al., 2013; Donoghue & Hattie, 2021) | Utilidade "Alta"; $d \approx 0.50\text{–}0.67$. | Sem feedback corretivo, erros repetidos podem se fixar. | Recuperação ativa obrigatória + feedback corretivo imediato. |

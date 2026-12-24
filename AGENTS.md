@@ -1,10 +1,10 @@
-# desira — Project Agent Instructions
+# my-ai-teacher — Project Agent Instructions
 
-This repository holds the `desira` learning engine, research documentation, and Antigravity CLI plugin.
+This repository holds the `my-ai-teacher` learning engine, research documentation, and Antigravity CLI plugin.
 
 ## Core Design Invariants (Do Not Break)
 
-1. **Zero external runtime dependencies**: `src/desira/` uses Python 3.12 standard library only (`sqlite3`, `http.server`, `json`, `math`, `datetime`, `unittest`). Do not add heavy runtime packages without explicit justification.
+1. **Zero external runtime dependencies**: `src/my_ai_teacher/` uses Python 3.12 standard library only (`sqlite3`, `http.server`, `json`, `math`, `datetime`, `unittest`). Do not add heavy runtime packages without explicit justification.
 2. **Decoupled Two-Track Learning Math**:
    - **Track A (`cards` table + `fsrs.py`)**: FSRS-5 DSR scheduling applies **only** to stable, fixed atomic recall items. Never update FSRS stability/difficulty from dynamically generated chat turns or uncalibrated transfer quizzes.
    - **Track B (`attempts` + `quiz_items` tables)**: Handles constructive free-response/code transfer checks and selective interleaved quizzes. Failures here flag concepts for review without corrupting Track A FSRS curves.

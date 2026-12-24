@@ -21,7 +21,7 @@ class TestMultiHarnessInstaller(unittest.TestCase):
     def _run_installer(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
         env["HOME"] = str(self.fake_home)
-        env.pop("DESIRA_DB", None)
+        env.pop("MY_AI_TEACHER_DB", None)
         return subprocess.run(
             ["bash", str(INSTALL_SCRIPT), "--home", str(self.fake_home), *args],
             capture_output=True,
@@ -34,12 +34,12 @@ class TestMultiHarnessInstaller(unittest.TestCase):
         res = self._run_installer("--target", "all")
         self.assertEqual(res.returncode, 0, msg=res.stderr + res.stdout)
 
-        cli_bin = self.fake_home / ".local" / "bin" / "desira"
-        agy_plugin = self.fake_home / ".gemini" / "config" / "plugins" / "desira"
-        agents_skill = self.fake_home / ".agents" / "skills" / "desira"
-        claude_skill = self.fake_home / ".claude" / "skills" / "desira"
-        cursor_skill = self.fake_home / ".cursor" / "skills" / "desira"
-        db_file = self.fake_home / ".local" / "share" / "desira" / "tutor.db"
+        cli_bin = self.fake_home / ".local" / "bin" / "my-ai-teacher"
+        agy_plugin = self.fake_home / ".gemini" / "config" / "plugins" / "my-ai-teacher"
+        agents_skill = self.fake_home / ".agents" / "skills" / "my-ai-teacher"
+        claude_skill = self.fake_home / ".claude" / "skills" / "my-ai-teacher"
+        cursor_skill = self.fake_home / ".cursor" / "skills" / "my-ai-teacher"
+        db_file = self.fake_home / ".local" / "share" / "my-ai-teacher" / "tutor.db"
 
         for p in (cli_bin, agy_plugin, agents_skill, claude_skill, cursor_skill):
             self.assertTrue(p.is_symlink(), f"Expected symlink at {p}")
@@ -54,7 +54,7 @@ class TestMultiHarnessInstaller(unittest.TestCase):
         # Verify installed CLI works from outside repo root
         env = os.environ.copy()
         env["HOME"] = str(self.fake_home)
-        env.pop("DESIRA_DB", None)
+        env.pop("MY_AI_TEACHER_DB", None)
         status_proc = subprocess.run(
             [str(cli_bin), "status"],
             cwd=str(self.fake_home),
@@ -72,26 +72,26 @@ class TestMultiHarnessInstaller(unittest.TestCase):
         res = self._run_installer("--target", "claude")
         self.assertEqual(res.returncode, 0, msg=res.stderr + res.stdout)
 
-        self.assertTrue((self.fake_home / ".local" / "bin" / "desira").is_symlink())
-        self.assertTrue((self.fake_home / ".claude" / "skills" / "desira").is_symlink())
-        self.assertFalse((self.fake_home / ".gemini" / "config" / "plugins" / "desira").exists())
-        self.assertFalse((self.fake_home / ".cursor" / "skills" / "desira").exists())
+        self.assertTrue((self.fake_home / ".local" / "bin" / "my-ai-teacher").is_symlink())
+        self.assertTrue((self.fake_home / ".claude" / "skills" / "my-ai-teacher").is_symlink())
+        self.assertFalse((self.fake_home / ".gemini" / "config" / "plugins" / "my-ai-teacher").exists())
+        self.assertFalse((self.fake_home / ".cursor" / "skills" / "my-ai-teacher").exists())
 
     def test_uninstall_removes_symlinks_without_deleting_sqlite_data(self) -> None:
         res = self._run_installer("--target", "all")
         self.assertEqual(res.returncode, 0, msg=res.stderr)
 
-        db_file = self.fake_home / ".local" / "share" / "desira" / "tutor.db"
+        db_file = self.fake_home / ".local" / "share" / "my-ai-teacher" / "tutor.db"
         self.assertTrue(db_file.is_file())
 
         unres = self._run_installer("--uninstall")
         self.assertEqual(unres.returncode, 0, msg=unres.stderr + unres.stdout)
 
-        self.assertFalse((self.fake_home / ".local" / "bin" / "desira").exists())
-        self.assertFalse((self.fake_home / ".gemini" / "config" / "plugins" / "desira").exists())
-        self.assertFalse((self.fake_home / ".agents" / "skills" / "desira").exists())
-        self.assertFalse((self.fake_home / ".claude" / "skills" / "desira").exists())
-        self.assertFalse((self.fake_home / ".cursor" / "skills" / "desira").exists())
+        self.assertFalse((self.fake_home / ".local" / "bin" / "my-ai-teacher").exists())
+        self.assertFalse((self.fake_home / ".gemini" / "config" / "plugins" / "my-ai-teacher").exists())
+        self.assertFalse((self.fake_home / ".agents" / "skills" / "my-ai-teacher").exists())
+        self.assertFalse((self.fake_home / ".claude" / "skills" / "my-ai-teacher").exists())
+        self.assertFalse((self.fake_home / ".cursor" / "skills" / "my-ai-teacher").exists())
         # Preserves user's study history DB!
         self.assertTrue(db_file.is_file())
 

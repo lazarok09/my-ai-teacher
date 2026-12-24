@@ -1,4 +1,4 @@
-"""CLI entry point for desira."""
+"""CLI entry point for my-ai-teacher."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ import json
 import sys
 from typing import Any
 
-from desira import __version__
-from desira.db import TutorDB
-from desira.gate import ValidationError, validate_concept_promotion, validate_dag
-from desira.mcp_server import serve_stdio
-from desira.server import create_server
+from my_ai_teacher import __version__
+from my_ai_teacher.db import TutorDB
+from my_ai_teacher.gate import ValidationError, validate_concept_promotion, validate_dag
+from my_ai_teacher.mcp_server import serve_stdio
+from my_ai_teacher.server import create_server
 
 
 def _emit(payload: Any) -> None:
@@ -20,7 +20,7 @@ def _emit(payload: Any) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="desira",
+        prog="my-ai-teacher",
         description="Evidence-based personal learning engine (SQLite + FSRS-5 + Refutational Quiz).",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -264,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         elif cmd == "serve":
             server = create_server(db, host="127.0.0.1", port=args.port)
             host, port = server.server_address
-            print(f"desira UI running at http://{host}:{port} (DB: {db.path})", flush=True)
+            print(f"my-ai-teacher UI running at http://{host}:{port} (DB: {db.path})", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:

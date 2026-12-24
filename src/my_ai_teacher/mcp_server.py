@@ -1,6 +1,6 @@
-"""Zero-dependency JSON-RPC 2.0 Stdio MCP server for desira.
+"""Zero-dependency JSON-RPC 2.0 Stdio MCP server for my-ai-teacher.
 
-Exposes DESIRA classroom, lesson, quiz, FSRS, and chat tools to Antigravity
+Exposes My AI Teacher classroom, lesson, quiz, FSRS, and chat tools to Antigravity
 and any MCP-compatible host using Python 3.12 standard library only.
 """
 
@@ -16,23 +16,23 @@ import urllib.error
 import urllib.request
 from typing import Any, TextIO
 
-from desira import __version__
-from desira.db import TutorDB
-from desira.gate import ValidationError, validate_dag
+from my_ai_teacher import __version__
+from my_ai_teacher.db import TutorDB
+from my_ai_teacher.gate import ValidationError, validate_dag
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "desira", "version": __version__}
+SERVER_INFO = {"name": "my-ai-teacher", "version": __version__}
 
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
-        "name": "desira_status",
-        "description": "Return global DESIRA study dashboard: topics, concepts, stages, due Track A FSRS cards, and pending Track B retests.",
+        "name": "my_ai_teacher_status",
+        "description": "Return global My AI Teacher study dashboard: topics, concepts, stages, due Track A FSRS cards, and pending Track B retests.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
-        "name": "desira_open",
-        "description": "Ensure the localhost DESIRA Web Classroom (127.0.0.1) is running and return its URL.",
+        "name": "my_ai_teacher_open",
+        "description": "Ensure the localhost My AI Teacher Web Classroom (127.0.0.1) is running and return its URL.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -44,7 +44,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_concept_detail",
+        "name": "my_ai_teacher_concept_detail",
         "description": "Read a concept's grounded facts, structured lesson, attempts, quiz count, and Web Classroom chat history.",
         "inputSchema": {
             "type": "object",
@@ -57,7 +57,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_save_lesson",
+        "name": "my_ai_teacher_save_lesson",
         "description": "Save or update a structured I-PS lesson (Mental Map, Worked Example, Walkthrough, Self-Explanation & Practice) rendered directly in the Web Classroom.",
         "inputSchema": {
             "type": "object",
@@ -77,7 +77,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_save_quiz_item",
+        "name": "my_ai_teacher_save_quiz_item",
         "description": "Add a validated Track B refutational quiz item (3 options default; 5 in exam_enem) with mandatory immediate distractor refutations.",
         "inputSchema": {
             "type": "object",
@@ -97,7 +97,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_add_card",
+        "name": "my_ai_teacher_add_card",
         "description": "Add a fixed atomic Track A FSRS-5 recall card for a concept.",
         "inputSchema": {
             "type": "object",
@@ -112,7 +112,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_log_attempt",
+        "name": "my_ai_teacher_log_attempt",
         "description": "Log a Track B constructive/self-explanation/transfer/retest attempt with verbatim learner answer and confidence without touching Track A FSRS.",
         "inputSchema": {
             "type": "object",
@@ -131,7 +131,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_promote_concept",
+        "name": "my_ai_teacher_promote_concept",
         "description": "Advance a concept stage through deterministic mastery gates (unseen -> mapped -> guided -> transfer_1 -> mastered).",
         "inputSchema": {
             "type": "object",
@@ -145,7 +145,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_chat_history",
+        "name": "my_ai_teacher_chat_history",
         "description": "Read Web Classroom tutor chat history for a concept.",
         "inputSchema": {
             "type": "object",
@@ -159,7 +159,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_reply_chat",
+        "name": "my_ai_teacher_reply_chat",
         "description": "Append a tutor reply into a concept's Web Classroom chat history.",
         "inputSchema": {
             "type": "object",
@@ -173,7 +173,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_validate_dag",
+        "name": "my_ai_teacher_validate_dag",
         "description": "Validate >=2 grounded authoritative sources and acyclic prerequisite DAG for a topic.",
         "inputSchema": {
             "type": "object",
@@ -183,7 +183,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_init_topic",
+        "name": "my_ai_teacher_init_topic",
         "description": "Create a new Phase 0 study topic with explicit pedagogical mode (technical, general, or exam_enem).",
         "inputSchema": {
             "type": "object",
@@ -197,7 +197,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_add_fact",
+        "name": "my_ai_teacher_add_fact",
         "description": "Register a grounded authoritative curriculum source/claim for Phase 0 validation (>=2 distinct sources required).",
         "inputSchema": {
             "type": "object",
@@ -212,7 +212,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_add_concept",
+        "name": "my_ai_teacher_add_concept",
         "description": "Add a concept node to a topic's prerequisite DAG with optional prerequisites, confusable_group, and counterintuitive flag.",
         "inputSchema": {
             "type": "object",
@@ -229,7 +229,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_due_cards",
+        "name": "my_ai_teacher_due_cards",
         "description": "List due Track A FSRS-5 recall cards (optionally filtered by topic).",
         "inputSchema": {
             "type": "object",
@@ -241,7 +241,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_review_card",
+        "name": "my_ai_teacher_review_card",
         "description": "Record a Track A FSRS-5 atomic recall rating (1=Again, 2=Hard, 3=Good, 4=Easy).",
         "inputSchema": {
             "type": "object",
@@ -254,7 +254,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "desira_search",
+        "name": "my_ai_teacher_search",
         "description": "Read-only FTS5 full-text search across grounded facts, lessons, chat messages, and Track B attempts (optionally filtered to recurring failures).",
         "inputSchema": {
             "type": "object",
@@ -282,7 +282,7 @@ def _port_open(port: int) -> bool:
         return sock.connect_ex(("127.0.0.1", port)) == 0
 
 
-def _is_desira_server(port: int) -> bool:
+def _is_my_ai_teacher_server(port: int) -> bool:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=0.4) as resp:
             if resp.status != 200:
@@ -297,16 +297,16 @@ def _ensure_server_running(db_path: str, port: int = 8765) -> dict[str, Any]:
     started = False
     ready = False
     if _port_open(port):
-        if not _is_desira_server(port):
+        if not _is_my_ai_teacher_server(port):
             raise ValidationError(
-                f"Port {port} on 127.0.0.1 is already in use by a non-desira process. Choose another port."
+                f"Port {port} on 127.0.0.1 is already in use by a non-my-ai-teacher process. Choose another port."
             )
         ready = True
     else:
         env = os.environ.copy()
-        env["DESIRA_DB"] = db_path
+        env["MY_AI_TEACHER_DB"] = db_path
         subprocess.Popen(
-            [sys.executable, "-m", "desira", "serve", "--port", str(port)],
+            [sys.executable, "-m", "my_ai_teacher", "serve", "--port", str(port)],
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
@@ -316,7 +316,7 @@ def _ensure_server_running(db_path: str, port: int = 8765) -> dict[str, Any]:
         started = True
         deadline = time.monotonic() + 2.5
         while time.monotonic() < deadline:
-            if _is_desira_server(port):
+            if _is_my_ai_teacher_server(port):
                 ready = True
                 break
             time.sleep(0.1)
@@ -336,10 +336,10 @@ def dispatch_tool(
     server_starter: Any | None = None,
 ) -> dict[str, Any]:
     args = arguments or {}
-    if name == "desira_status":
+    if name == "my_ai_teacher_status":
         return db.status_summary()
 
-    if name == "desira_open":
+    if name == "my_ai_teacher_open":
         port = int(args.get("port", 8765))
         starter = server_starter or _ensure_server_running
         info = starter(str(db.path), port)
@@ -349,10 +349,10 @@ def dispatch_tool(
             info["url"] = f"{info['url']}#topic={topic}&concept={concept}"
         return info
 
-    if name == "desira_concept_detail":
+    if name == "my_ai_teacher_concept_detail":
         return db.concept_detail(str(args["topic_slug"]), str(args["concept_slug"]))
 
-    if name == "desira_save_lesson":
+    if name == "my_ai_teacher_save_lesson":
         return db.save_lesson(
             topic_slug=str(args["topic_slug"]),
             concept_slug=str(args["concept_slug"]),
@@ -365,7 +365,7 @@ def dispatch_tool(
             contrastive_note=str(args.get("contrastive_note", "")),
         )
 
-    if name == "desira_save_quiz_item":
+    if name == "my_ai_teacher_save_quiz_item":
         qid = db.add_quiz_item(
             topic_slug=str(args["topic_slug"]),
             concept_slug=str(args["concept_slug"]),
@@ -379,7 +379,7 @@ def dispatch_tool(
         )
         return {"quiz_item_id": qid}
 
-    if name == "desira_add_card":
+    if name == "my_ai_teacher_add_card":
         cid = db.add_card(
             topic_slug=str(args["topic_slug"]),
             concept_slug=str(args["concept_slug"]),
@@ -388,7 +388,7 @@ def dispatch_tool(
         )
         return {"card_id": cid}
 
-    if name == "desira_log_attempt":
+    if name == "my_ai_teacher_log_attempt":
         aid = db.log_attempt(
             topic_slug=str(args["topic_slug"]),
             concept_slug=str(args["concept_slug"]),
@@ -401,7 +401,7 @@ def dispatch_tool(
         )
         return {"attempt_id": aid, "concept": db.get_concept(str(args["topic_slug"]), str(args["concept_slug"]))}
 
-    if name == "desira_promote_concept":
+    if name == "my_ai_teacher_promote_concept":
         concept = db.promote_concept(
             topic_slug=str(args["topic_slug"]),
             concept_slug=str(args["concept_slug"]),
@@ -409,7 +409,7 @@ def dispatch_tool(
         )
         return {"ok": True, "concept": concept}
 
-    if name == "desira_chat_history":
+    if name == "my_ai_teacher_chat_history":
         msgs = db.list_chat_messages(
             topic_slug=str(args["topic_slug"]),
             concept_slug=str(args["concept_slug"]),
@@ -417,7 +417,7 @@ def dispatch_tool(
         )
         return {"messages": msgs}
 
-    if name == "desira_reply_chat":
+    if name == "my_ai_teacher_reply_chat":
         msg = db.add_chat_message(
             topic_slug=str(args["topic_slug"]),
             concept_slug=str(args["concept_slug"]),
@@ -426,18 +426,18 @@ def dispatch_tool(
         )
         return {"message": msg}
 
-    if name == "desira_validate_dag":
+    if name == "my_ai_teacher_validate_dag":
         report = validate_dag(db, str(args["topic_slug"]))
         return {"ok": report.ok, "errors": report.errors, "warnings": report.warnings}
 
-    if name == "desira_init_topic":
+    if name == "my_ai_teacher_init_topic":
         return db.init_topic(
             slug=str(args["slug"]),
             title=str(args["title"]),
             mode=str(args.get("mode", "technical")),
         )
 
-    if name == "desira_add_fact":
+    if name == "my_ai_teacher_add_fact":
         fid = db.add_fact(
             topic_slug=str(args["topic_slug"]),
             source=str(args["source"]),
@@ -446,7 +446,7 @@ def dispatch_tool(
         )
         return {"fact_id": fid}
 
-    if name == "desira_add_concept":
+    if name == "my_ai_teacher_add_concept":
         return db.add_concept(
             topic_slug=str(args["topic_slug"]),
             slug=str(args["slug"]),
@@ -456,7 +456,7 @@ def dispatch_tool(
             counterintuitive=bool(args.get("counterintuitive", False)),
         )
 
-    if name == "desira_due_cards":
+    if name == "my_ai_teacher_due_cards":
         topic = args.get("topic_slug")
         cards = db.due_cards(
             topic_slug=str(topic) if topic else None,
@@ -464,11 +464,11 @@ def dispatch_tool(
         )
         return {"cards": cards}
 
-    if name == "desira_review_card":
+    if name == "my_ai_teacher_review_card":
         card = db.review_card(int(args["card_id"]), int(args["rating"]))
         return {"card": card}
 
-    if name == "desira_search":
+    if name == "my_ai_teacher_search":
         topic = args.get("topic_slug")
         concept = args.get("concept_slug")
         raw_types = args.get("types")

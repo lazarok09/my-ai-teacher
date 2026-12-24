@@ -1,12 +1,12 @@
-# Arquitetura Técnica — `desira`
+# Arquitetura Técnica — `my-ai-teacher`
 
 ## Visão Geral
 
 O sistema é um pacote Python 3.12 autossuficiente (**biblioteca padrão apenas**, zero dependências externas em runtime) organizado em camadas desacopladas:
 
 ```text
-desira/
-├── src/desira/
+my-ai-teacher/
+├── src/my_ai_teacher/
 │   ├── fsrs.py         # Motor FSRS-5 (DSR: Difficulty, Stability, Retrievability)
 │   ├── db.py           # SQLite WAL: topics, facts, concepts, prereqs, cards, attempts, quiz_items, lessons, chat_messages
 │   ├── gate.py         # Validadores determinísticos (DAG, grounding >=2 fontes, promoção, schema de quiz)
@@ -18,18 +18,18 @@ desira/
 ├── tests/              # Suíte unittest (FSRS math, DAG/gates, decoupling, HTTP/CSRF, MCP & Classroom, installer)
 └── plugin/antigravity/
     ├── plugin.json     # Manifesto nativo do plugin Antigravity
-    ├── mcp_config.json # Registro stdio do servidor MCP `desira mcp`
-    └── skills/desira/
+    ├── mcp_config.json # Registro stdio do servidor MCP `my-ai-teacher mcp`
+    └── skills/my-ai-teacher/
         ├── SKILL.md
         ├── references/
         │   ├── rubrics.md
         │   └── quiz-guidelines.md
-        └── scripts/desira
+        └── scripts/my-ai-teacher
 ```
 
 ## Esquema SQLite (Fonte Única de Verdade)
 
-Armazenado por padrão em `~/.local/share/desira/tutor.db` (sobrescrevível por `DESIRA_DB` ou `--db`), sempre com `PRAGMA journal_mode=WAL` e `PRAGMA foreign_keys=ON`:
+Armazenado por padrão em `~/.local/share/my-ai-teacher/tutor.db` (sobrescrevível por `MY_AI_TEACHER_DB` ou `--db`), sempre com `PRAGMA journal_mode=WAL` e `PRAGMA foreign_keys=ON`:
 
 1. **`topics`**: `id`, `slug` (único), `title`, `mode` (`technical` | `general` | `exam_enem`), `created_at`.
 2. **`facts`**: ancoragem curricular da Fase 0 (`topic_id`, `source`, `claim`, `url_or_ref`, `created_at`). O gate determinístico (`require_valid_dag`) exige **≥2 fontes distintas** e grafo acíclico antes de permitir criação de aulas, chat do tutor, flashcards, questões de quiz ou promoção de estágio.
@@ -40,7 +40,7 @@ Armazenado por padrão em `~/.local/share/desira/tutor.db` (sobrescrevível por 
    - `tutor_conversation_id` mantém o histórico do tutor escopado por conceito.
 4. **`concept_prereqs`**: arestas do DAG (`concept_id`, `prereq_id`). Auto-laços são bloqueados em `add_prereq`; DFS 3-cores em `validate_dag` impede ciclos e órfãos.
 5. **`cards` (Trilha A — FSRS-5 puro)**: prompts atômicos **fixos** (`concept_id`, `front`, `back`, `stability`, `difficulty`, `reps`, `lapses`, `state`, `last_review`, `due_at`).
-   - Atualizado **somente** por revisões da Trilha A (`review-card`, `desira_review_card` ou `/api/review`), preservando a estacionariedade matemática de $D, S, R$.
+   - Atualizado **somente** por revisões da Trilha A (`review-card`, `my_ai_teacher_review_card` ou `/api/review`), preservando a estacionariedade matemática de $D, S, R$.
 6. **`attempts` (Trilha B — Construtiva / Transferência / Quiz / Retest)**: registro histórico imutável (`concept_id`, `track`, `prompt`, `user_answer_verbatim`, `passed`, `confidence`, `failure_note`, `created_at`).
    - `confidence` ∈ `{guess, unsure, sure}`.
    - Erro com `confidence = 'sure'` marca `needs_review = 1` e `retest_due_at = now + 24h` (proteção contra recaída pós-hipercorreção, Butler et al. 2011). Acertos antes de `retest_due_at` não liberam o bloqueio precocemente; acertos não-chute em `now >= retest_due_at` (via CLI/MCP ou quiz no Web Classroom) limpam `retest_due_at` e `needs_review`.
@@ -64,10 +64,10 @@ Implementação pura em Python das equações FSRS-5 (Ye et al. / `open-spaced-r
 
 ## Integração com Antigravity CLI, MCP & Servidor Localhost
 
-O plugin vive em `plugin/antigravity/` e é instalado via symlink em `~/.gemini/config/plugins/desira`:
-- **Zero poluição em tarefas de código:** nenhuma regra `always_on` pesada; todo o comportamento fica encapsulado em `skills/desira/SKILL.md` (carregado sob demanda por *progressive disclosure*).
-- **MCP Stdio Zero-Dependência (`desira mcp`):** registrado em `plugin/antigravity/mcp_config.json`, expondo tools para Fase 0 (`desira_init_topic`, `desira_add_fact`, `desira_add_concept`, `desira_validate_dag`), Web Classroom (`desira_open`, `desira_status`, `desira_concept_detail`, `desira_save_lesson`, `desira_chat_history`, `desira_reply_chat`), Trilha B (`desira_save_quiz_item`, `desira_log_attempt`, `desira_promote_concept`) e Trilha A (`desira_add_card`, `desira_due_cards`, `desira_review_card`).
-- **UI Localhost (`desira serve --port 8765`):** liga exclusivamente em `127.0.0.1`/`localhost` e aplica proteção CSRF em todos os `POST` (`Content-Type: application/json`, validação estrita de `Host`, `Origin` e `Sec-Fetch-Site`), expondo:
+O plugin vive em `plugin/antigravity/` e é instalado via symlink em `~/.gemini/config/plugins/my-ai-teacher`:
+- **Zero poluição em tarefas de código:** nenhuma regra `always_on` pesada; todo o comportamento fica encapsulado em `skills/my-ai-teacher/SKILL.md` (carregado sob demanda por *progressive disclosure*).
+- **MCP Stdio Zero-Dependência (`my-ai-teacher mcp`):** registrado em `plugin/antigravity/mcp_config.json`, expondo tools para Fase 0 (`my_ai_teacher_init_topic`, `my_ai_teacher_add_fact`, `my_ai_teacher_add_concept`, `my_ai_teacher_validate_dag`), Web Classroom (`my_ai_teacher_open`, `my_ai_teacher_status`, `my_ai_teacher_concept_detail`, `my_ai_teacher_save_lesson`, `my_ai_teacher_chat_history`, `my_ai_teacher_reply_chat`), Trilha B (`my_ai_teacher_save_quiz_item`, `my_ai_teacher_log_attempt`, `my_ai_teacher_promote_concept`) e Trilha A (`my_ai_teacher_add_card`, `my_ai_teacher_due_cards`, `my_ai_teacher_review_card`).
+- **UI Localhost (`my-ai-teacher serve --port 8765`):** liga exclusivamente em `127.0.0.1`/`localhost` e aplica proteção CSRF em todos os `POST` (`Content-Type: application/json`, validação estrita de `Host`, `Origin` e `Sec-Fetch-Site`), expondo:
   - `GET /` — Web Classroom interativo (Mapa de Conceitos + Aulas I-PS + Chat Tutor MCP + Trilha B Quiz + Trilha A FSRS + alternância EN/PT-BR).
   - `GET /api/status` — resumo global de tópicos, conceitos, contagem exata de cards vencidos e alertas de re-teste (`retest_ready`).
   - `GET /api/concept` — detalhe completo de um conceito (aula, fatos, tentativas, chat, flags `auto_explain_faded` e `ps_i_eligible`).

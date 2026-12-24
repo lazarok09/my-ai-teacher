@@ -9,10 +9,10 @@ import urllib.request
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from desira.cli import main as cli_main
-from desira.db import TutorDB
-from desira.mcp_server import handle_rpc_request
-from desira.server import create_server
+from my_ai_teacher.cli import main as cli_main
+from my_ai_teacher.db import TutorDB
+from my_ai_teacher.mcp_server import handle_rpc_request
+from my_ai_teacher.server import create_server
 
 
 class TestSQLiteUpgrades(unittest.TestCase):
@@ -382,11 +382,11 @@ class TestSQLiteUpgrades(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
-        # MCP: desira_search tool & enriched desira_concept_detail
+        # MCP: my_ai_teacher_search tool & enriched my_ai_teacher_concept_detail
         tools_resp = handle_rpc_request(self.db, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
         assert tools_resp is not None
         tool_names = {t["name"] for t in tools_resp["result"]["tools"]}
-        self.assertIn("desira_search", tool_names)
+        self.assertIn("my_ai_teacher_search", tool_names)
 
         search_resp = handle_rpc_request(
             self.db,
@@ -394,7 +394,7 @@ class TestSQLiteUpgrades(unittest.TestCase):
                 "jsonrpc": "2.0",
                 "id": 2,
                 "method": "tools/call",
-                "params": {"name": "desira_search", "arguments": {"query": "SYN", "failed_only": True}},
+                "params": {"name": "my_ai_teacher_search", "arguments": {"query": "SYN", "failed_only": True}},
             },
         )
         assert search_resp is not None

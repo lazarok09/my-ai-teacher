@@ -5,10 +5,10 @@ HTML_APP = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>desira — Sala de Aula Web, Tutor Antigravity &amp; FSRS</title>
+<title>my-ai-teacher — Sala de Aula Web, Tutor Antigravity &amp; FSRS</title>
 <style>
   /* ==========================================================================
-     DESIRA Design System — Obsidian Studio (Dark) & Alabaster Studio (Light)
+     My AI Teacher Design System — Obsidian Studio (Dark) & Alabaster Studio (Light)
      Auto-detects OS prefers-color-scheme; toggle sets data-theme="light|dark".
      ========================================================================== */
   :root {
@@ -1056,7 +1056,7 @@ HTML_APP = r"""<!DOCTYPE html>
 <body>
 <header>
   <div class="brand">
-    <h1>desira</h1>
+    <h1>my-ai-teacher</h1>
     <span id="brand-pill" class="pill">Sala de Aula + Antigravity MCP</span>
   </div>
   <nav>
@@ -1139,7 +1139,7 @@ HTML_APP = r"""<!DOCTYPE html>
     <div class="lesson-inner">
     <div id="classroom-empty" class="card hidden">
       <h3 id="empty-topic-heading">Nenhum tópico encontrado</h3>
-      <p id="empty-topic-body" class="muted">Peça ao seu agente Antigravity para criar um tópico com <code>desira init-topic</code> (Fase 0) e recarregue esta página.</p>
+      <p id="empty-topic-body" class="muted">Peça ao seu agente Antigravity para criar um tópico com <code>my-ai-teacher init-topic</code> (Fase 0) e recarregue esta página.</p>
     </div>
 
     <div id="classroom-content" class="hidden">
@@ -1354,7 +1354,7 @@ function el(tag, text, cls) {
 }
 
 // ---- Zero-Dependency XSS-Safe Syntax Highlighter (Dracula / Light / Mono) ----
-const CODE_THEME_KEY = 'desira_code_theme_v1';
+const CODE_THEME_KEY = 'my_ai_teacher_code_theme_v1';
 const VALID_CODE_THEMES = ['auto', 'dracula', 'light', 'sepia', 'readest-paper', 'intellij', 'eclipse', 'mono-dark', 'mono-light'];
 let codeThemePref = 'auto';
 try {
@@ -1441,7 +1441,7 @@ function detectCodeLang(code) {
   if (/^\s*(def |class |from \w+ import |import \w+$)/m.test(s) && /:\s*$/m.test(s)) return 'python';
   if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE TABLE|WITH)\b/im.test(s)) return 'sql';
   if (/^\s*[\{\[]/.test(s) && /"[^"]+"\s*:/.test(s)) return 'json';
-  if (/^\s*(#!\/|export |curl |npm |pnpm |npx |desira |git )/m.test(s)) return 'bash';
+  if (/^\s*(#!\/|export |curl |npm |pnpm |npx |my-ai-teacher |git )/m.test(s)) return 'bash';
   if (/<[a-z][\w-]*[\s>]/i.test(s)) return 'html';
   return 'tsx';
 }
@@ -2685,7 +2685,7 @@ async function rateCard(rating) {
 }
 
 // ---- Responsive Layout, Panel Toggles, Max-Width & Drag Resizing ----
-const LAYOUT_KEY = 'desira_layout_v1';
+const LAYOUT_KEY = 'my_ai_teacher_layout_v1';
 const DEFAULT_LAYOUT = {
   showSidebar: true,
   showChat: true,
@@ -2897,7 +2897,7 @@ document.getElementById('chat-input').addEventListener('keydown', (e) => {
 });
 
 // ---- Theme Auto-Detection (prefers-color-scheme) & Manual Toggle ----
-const THEME_KEY = 'desira_theme_v1';
+const THEME_KEY = 'my_ai_teacher_theme_v1';
 const themeMql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
 
 function getEffectiveTheme() {
@@ -2945,7 +2945,7 @@ function toggleTheme() {
 }
 
 // ---- App Language (PT-BR & EN only) + Text Selection Hover Dialog ----
-const LANG_KEY = 'desira_lang_v1';
+const LANG_KEY = 'my_ai_teacher_lang_v1';
 const I18N = {
   'pt-BR': {
     code: 'PT-BR',
@@ -3026,7 +3026,7 @@ const I18N = {
     lpReset: 'Resetar',
     lpTip: 'Dica: no desktop você também pode arrastar as divisórias entre os painéis. Atalhos: Alt+1, Alt+2, Alt+F.',
     emptyTopicHeading: 'Nenhum tópico encontrado',
-    emptyTopicBody: 'Peça ao seu agente Antigravity para criar um tópico com desira init-topic (Fase 0) e recarregue esta página.',
+    emptyTopicBody: 'Peça ao seu agente Antigravity para criar um tópico com my-ai-teacher init-topic (Fase 0) e recarregue esta página.',
     lessonMissingHeading: 'Aula ainda não gerada para este conceito',
     lessonMissingBody: 'Clique abaixo para o Tutor Antigravity gerar a aula estruturada (Mapa Mental + Exemplo Resolvido + Pergunta de Autoexplicação + questões de Quiz) e salvar direto no SQLite.',
     btnGenerateLesson: 'Gerar Aula com Tutor Antigravity',
@@ -3125,7 +3125,7 @@ const I18N = {
     lpReset: 'Reset',
     lpTip: 'Tip: on desktop you can also drag the dividers between panels. Shortcuts: Alt+1, Alt+2, Alt+F.',
     emptyTopicHeading: 'No topics found',
-    emptyTopicBody: 'Ask your Antigravity agent to create a topic with desira init-topic (Phase 0) and reload this page.',
+    emptyTopicBody: 'Ask your Antigravity agent to create a topic with my-ai-teacher init-topic (Phase 0) and reload this page.',
     lessonMissingHeading: 'Lesson not generated yet for this concept',
     lessonMissingBody: 'Click below for the Antigravity Tutor to generate a structured lesson (Mental Model + Worked Example + Self-Explanation + Quiz items) and save it to SQLite.',
     btnGenerateLesson: 'Generate Lesson with Antigravity Tutor',

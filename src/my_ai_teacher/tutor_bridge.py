@@ -2,7 +2,7 @@
 
 Spawns headless `agy -p --output-format json` turns bound to the concept's
 `tutor_conversation_id` so the browser chat speaks directly to the user's
-Antigravity agent (with access to the `desira` MCP server) using zero external
+Antigravity agent (with access to the `my-ai-teacher` MCP server) using zero external
 Python dependencies.
 """
 
@@ -16,8 +16,8 @@ import subprocess
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from desira.db import TutorDB
-from desira.gate import ValidationError
+from my_ai_teacher.db import TutorDB
+from my_ai_teacher.gate import ValidationError
 
 
 @dataclass(frozen=True)
@@ -94,7 +94,7 @@ class AntigravityTutorBridge:
         if not self.agy_bin or (self.runner is _default_runner and not os.path.exists(self.agy_bin)):
             raise RuntimeError(
                 f"Antigravity CLI ('agy') not found at '{self.agy_bin}'. "
-                "Install Antigravity CLI or set DESIRA_AGY_BIN."
+                "Install Antigravity CLI or set MY_AI_TEACHER_AGY_BIN."
             )
         cmd = [
             self.agy_bin,
@@ -108,7 +108,7 @@ class AntigravityTutorBridge:
             cmd.extend(["--conversation", conversation_id])
 
         env = os.environ.copy()
-        env["DESIRA_DB"] = db_path
+        env["MY_AI_TEACHER_DB"] = db_path
         try:
             proc = self.runner(cmd, env, self.timeout_seconds)
         except subprocess.TimeoutExpired as exc:
@@ -180,7 +180,7 @@ class AntigravityTutorBridge:
             )
         conf_line = f" (Confidence: {confidence})" if confidence else ""
         return (
-            "Você é o tutor DESIRA conectado ao Web Classroom do aluno via Antigravity + MCP.\n"
+            "Você é o tutor My AI Teacher conectado ao Web Classroom do aluno via Antigravity + MCP.\n"
             f"Idioma ativo do app / Active app language: {norm_lang}\n"
             f"Tópico: {topic['title']} (`{topic['slug']}`, modo `{topic['mode']}`)\n"
             f"Conceito atual: {concept['title']} (`{concept['slug']}`, estágio `{concept['stage']}`, "
@@ -193,7 +193,7 @@ class AntigravityTutorBridge:
             "2. Nunca entregue a resposta pronta no 1º erro — use a escada de dicas (Tier 1 pergunta localizadora -> Tier 2 contraexemplo -> Tier 3 passo parcial).\n"
             "3. Se o aluno digitar `/example`, dê imediatamente um exemplo resolvido limpo seguido de um novo problema isomórfico.\n"
             "4. Avalie explicações pela rubrica de 6 lacunas (definição circular, elo causal ausente, jargão solto, omissão de condição de contorno, paráfrase superficial, contradição factual).\n"
-            "5. Se o servidor MCP `desira` estiver disponível, use `desira_log_attempt` quando o aluno responder a autoexplicação ou exercício de transferência (sem nunca mexer na Trilha A FSRS durante o chat).\n"
+            "5. Se o servidor MCP `my-ai-teacher` estiver disponível, use `my_ai_teacher_log_attempt` quando o aluno responder a autoexplicação (`track='self_explain'`) ou exercício de transferência (`track='transfer'`) e use `my_ai_teacher_promote_concept` para avançar o estágio (`guided` -> `transfer_1` -> `mastered`) assim que o aluno cumprir os critérios (sem nunca mexer na Trilha A FSRS durante o chat).\n"
             f"{fade_rule}{psi_rule}\n"
             f"MENSAGEM DO ALUNO{conf_line}:\n{user_message}"
         )
@@ -251,6 +251,9 @@ class AntigravityTutorBridge:
 
         tutor_row = db.add_chat_message(topic_slug, concept_slug, "tutor", result.reply)
         updated = db.concept_detail(topic_slug, concept_slug)
+        if updated["concept"]["stage"] == "unseen":
+            db.promote_concept(topic_slug, concept_slug, "mapped")
+            updated = db.concept_detail(topic_slug, concept_slug)
         return {
             "user_message": user_row,
             "tutor_message": tutor_row,
@@ -285,7 +288,7 @@ class AntigravityTutorBridge:
 
         if norm_lang == "en":
             prompt = (
-                "Generate a structured DESIRA I-PS lesson (zero unexplained jargon) strictly in English "
+                "Generate a structured My AI Teacher I-PS lesson (zero unexplained jargon) strictly in English "
                 "for the concept below, grounded exclusively in the provided sources.\n"
                 f"Topic: {topic['title']} (`{topic['slug']}`, mode `{topic['mode']}`)\n"
                 f"Concept: {concept['title']} (`{concept['slug']}`)\n"
@@ -316,7 +319,7 @@ class AntigravityTutorBridge:
             )
         else:
             prompt = (
-                "Gere uma aula estruturada DESIRA (modelo I-PS, sem jargão inexplicado) em português "
+                "Gere uma aula estruturada My AI Teacher (modelo I-PS, sem jargão inexplicado) em português "
                 "para o conceito abaixo, estritamente ancorada nas fontes fornecidas.\n"
                 f"Tópico: {topic['title']} (`{topic['slug']}`, modo `{topic['mode']}`)\n"
                 f"Conceito: {concept['title']} (`{concept['slug']}`)\n"

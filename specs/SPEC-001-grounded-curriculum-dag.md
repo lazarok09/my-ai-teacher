@@ -1,8 +1,8 @@
 # SPEC-001: Grounded Curriculum DAG & Phase 0 Audit
 
 - **Status:** Implemented (v1) · v2 Planned
-- **Empirical Anchors:** [`KESTIN-2025`](../docs/REFERENCES.md#2-llm-tutoring-rcts-pedagogical-alignment--failure-modes), [`LIU-2024`](../docs/REFERENCES.md#2-llm-tutoring-rcts-pedagogical-alignment--failure-modes), [`BJORK-2011`](../docs/REFERENCES.md#1-bjork--bjork--desirable-difficulties-disuse-theory--metacognition)
-- **Implementation:** [db.py](../src/desira/db.py), [gate.py](../src/desira/gate.py), [cli.py](../src/desira/cli.py), [SKILL.md](../plugin/antigravity/skills/desira/SKILL.md)
+- **Empirical Anchors:** [`KESTIN-2025`](../docs/REFERENCES.md#2-llm-tutoring-rcts-pedagogical-alignment--failure-modes), [`LIU-2024`](../docs/REFERENCES.md#2-llm-tutoring-rcts-pedagogical-alignment--failure-modes), [`BJORK-2011`](../docs/REFERENCES.md#1-bjork--bjork--my-ai-teacherble-difficulties-disuse-theory--metacognition)
+- **Implementation:** [db.py](../src/my_ai_teacher/db.py), [gate.py](../src/my_ai_teacher/gate.py), [cli.py](../src/my_ai_teacher/cli.py), [SKILL.md](../plugin/antigravity/skills/my-ai-teacher/SKILL.md)
 - **Automated Tests:** [test_db_and_gate.py](../tests/test_db_and_gate.py)
 
 ---
@@ -28,12 +28,12 @@ Harvard's *PS2 Pal* RCT (`KESTIN-2025`) achieved >2× median learning gains only
 ## 4. Data & CLI Contracts
 
 ```bash
-desira init-topic --slug <slug> --title "<Title>" --mode <technical|general|exam_enem>
-desira add-fact --topic <slug> --source "<Source>" --claim "<Claim>" [--url "<URL>"]
-desira add-concept --topic <slug> --slug <c> --title "<Title>" [--prereq <p>] [--confusable-group <g>]
-desira validate-dag --topic <slug>   # exit 0 iff ok == true
-desira prereq-chain --topic <slug> --concept <c>
-desira next-concept --topic <slug>
+my-ai-teacher init-topic --slug <slug> --title "<Title>" --mode <technical|general|exam_enem>
+my-ai-teacher add-fact --topic <slug> --source "<Source>" --claim "<Claim>" [--url "<URL>"]
+my-ai-teacher add-concept --topic <slug> --slug <c> --title "<Title>" [--prereq <p>] [--confusable-group <g>]
+my-ai-teacher validate-dag --topic <slug>   # exit 0 iff ok == true
+my-ai-teacher prereq-chain --topic <slug> --concept <c>
+my-ai-teacher next-concept --topic <slug>
 ```
 
 ## 5. Acceptance Criteria

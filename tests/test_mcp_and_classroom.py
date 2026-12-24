@@ -15,12 +15,12 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from desira import __version__
-from desira.db import TutorDB
-from desira.mcp_server import handle_rpc_request, serve_stdio
-from desira.server import create_server
-from desira.tutor_bridge import AntigravityTutorBridge
-from desira.web_ui import HTML_APP
+from my_ai_teacher import __version__
+from my_ai_teacher.db import TutorDB
+from my_ai_teacher.mcp_server import handle_rpc_request, serve_stdio
+from my_ai_teacher.server import create_server
+from my_ai_teacher.tutor_bridge import AntigravityTutorBridge
+from my_ai_teacher.web_ui import HTML_APP
 
 
 def _req(url: str, method: str = "GET", body: dict | None = None):
@@ -92,7 +92,7 @@ class TestClassroomAndMCP(unittest.TestCase):
         init_resp = handle_rpc_request(self.db, {"jsonrpc": "2.0", "id": 1, "method": "initialize"})
         self.assertIsNotNone(init_resp)
         assert init_resp is not None
-        self.assertEqual(init_resp["result"]["serverInfo"]["name"], "desira")
+        self.assertEqual(init_resp["result"]["serverInfo"]["name"], "my-ai-teacher")
         self.assertEqual(init_resp["result"]["serverInfo"]["version"], __version__)
 
         # Notifications produce no reply
@@ -105,14 +105,14 @@ class TestClassroomAndMCP(unittest.TestCase):
         assert list_resp is not None
         tool_names = {t["name"] for t in list_resp["result"]["tools"]}
         for expected in (
-            "desira_open",
-            "desira_save_lesson",
-            "desira_reply_chat",
-            "desira_init_topic",
-            "desira_add_fact",
-            "desira_add_concept",
-            "desira_due_cards",
-            "desira_review_card",
+            "my_ai_teacher_open",
+            "my_ai_teacher_save_lesson",
+            "my_ai_teacher_reply_chat",
+            "my_ai_teacher_init_topic",
+            "my_ai_teacher_add_fact",
+            "my_ai_teacher_add_concept",
+            "my_ai_teacher_due_cards",
+            "my_ai_teacher_review_card",
         ):
             self.assertIn(expected, tool_names)
 
@@ -123,7 +123,7 @@ class TestClassroomAndMCP(unittest.TestCase):
                 "jsonrpc": "2.0",
                 "id": 10,
                 "method": "tools/call",
-                "params": {"name": "desira_init_topic", "arguments": {"slug": "mcp-t", "title": "MCP Topic"}},
+                "params": {"name": "my_ai_teacher_init_topic", "arguments": {"slug": "mcp-t", "title": "MCP Topic"}},
             },
         )
         assert r_topic is not None and not r_topic["result"]["isError"]
@@ -135,7 +135,7 @@ class TestClassroomAndMCP(unittest.TestCase):
                     "id": 11,
                     "method": "tools/call",
                     "params": {
-                        "name": "desira_add_fact",
+                        "name": "my_ai_teacher_add_fact",
                         "arguments": {"topic_slug": "mcp-t", "source": src, "claim": "Claim"},
                     },
                 },
@@ -148,7 +148,7 @@ class TestClassroomAndMCP(unittest.TestCase):
                 "id": 12,
                 "method": "tools/call",
                 "params": {
-                    "name": "desira_add_concept",
+                    "name": "my_ai_teacher_add_concept",
                     "arguments": {"topic_slug": "mcp-t", "slug": "c1", "title": "C1", "counterintuitive": True},
                 },
             },
@@ -161,7 +161,7 @@ class TestClassroomAndMCP(unittest.TestCase):
                 "id": 13,
                 "method": "tools/call",
                 "params": {
-                    "name": "desira_add_card",
+                    "name": "my_ai_teacher_add_card",
                     "arguments": {"topic_slug": "mcp-t", "concept_slug": "c1", "front": "Q", "back": "A"},
                 },
             },
@@ -174,7 +174,7 @@ class TestClassroomAndMCP(unittest.TestCase):
                 "jsonrpc": "2.0",
                 "id": 14,
                 "method": "tools/call",
-                "params": {"name": "desira_due_cards", "arguments": {"topic_slug": "mcp-t"}},
+                "params": {"name": "my_ai_teacher_due_cards", "arguments": {"topic_slug": "mcp-t"}},
             },
         )
         assert r_due is not None and len(json.loads(r_due["result"]["content"][0]["text"])["cards"]) == 1
@@ -184,12 +184,12 @@ class TestClassroomAndMCP(unittest.TestCase):
                 "jsonrpc": "2.0",
                 "id": 15,
                 "method": "tools/call",
-                "params": {"name": "desira_review_card", "arguments": {"card_id": card_id, "rating": 3}},
+                "params": {"name": "my_ai_teacher_review_card", "arguments": {"card_id": card_id, "rating": 3}},
             },
         )
         assert r_rev is not None and json.loads(r_rev["result"]["content"][0]["text"])["card"]["reps"] == 1
 
-        # Call desira_save_lesson and desira_open over stdio stream
+        # Call my_ai_teacher_save_lesson and my_ai_teacher_open over stdio stream
         stdin = io.StringIO(
             json.dumps(
                 {
@@ -197,7 +197,7 @@ class TestClassroomAndMCP(unittest.TestCase):
                     "id": 3,
                     "method": "tools/call",
                     "params": {
-                        "name": "desira_save_lesson",
+                        "name": "my_ai_teacher_save_lesson",
                         "arguments": {
                             "topic_slug": "nextjs-adv",
                             "concept_slug": "rsc-boundaries",
@@ -215,7 +215,7 @@ class TestClassroomAndMCP(unittest.TestCase):
                     "id": 4,
                     "method": "tools/call",
                     "params": {
-                        "name": "desira_open",
+                        "name": "my_ai_teacher_open",
                         "arguments": {
                             "port": 8765,
                             "topic_slug": "nextjs-adv",

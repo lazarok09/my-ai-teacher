@@ -2,7 +2,7 @@ import math
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from desira.fsrs import CardState, DEFAULT_WEIGHTS, Rating, retrievability, review_card
+from my_ai_teacher.fsrs import CardState, DEFAULT_WEIGHTS, Rating, retrievability, review_card
 
 
 class TestFSRS5(unittest.TestCase):

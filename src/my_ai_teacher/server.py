@@ -1,4 +1,4 @@
-"""Localhost-only HTTP server for the DESIRA Web Classroom, FSRS reviews & quizzes."""
+"""Localhost-only HTTP server for the My AI Teacher Web Classroom, FSRS reviews & quizzes."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from desira.db import TutorDB
-from desira.gate import ValidationError
-from desira.tutor_bridge import AntigravityTutorBridge
-from desira.web_ui import HTML_APP
+from my_ai_teacher.db import TutorDB
+from my_ai_teacher.gate import ValidationError
+from my_ai_teacher.tutor_bridge import AntigravityTutorBridge
+from my_ai_teacher.web_ui import HTML_APP
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 MAX_BODY_BYTES = 1_048_576  # 1 MiB

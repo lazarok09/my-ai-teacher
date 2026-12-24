@@ -2,7 +2,7 @@
 
 - **Status:** Implemented (v1) · v2 Planned
 - **Empirical Anchors:** [`ROEDIGER-2005`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`RODRIGUEZ-2005`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`BUTLER-2008`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`BUTLER-2011`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`BRUNMAIR-2019`](../docs/REFERENCES.md#3-cognitive-load-scaffolding-self-explanation--interleaving), [`ROHRER-2020`](../docs/REFERENCES.md#3-cognitive-load-scaffolding-self-explanation--interleaving), [`BALEPUR-2024`](../docs/REFERENCES.md#4-psychometrics-refutational-assessment--spaced-repetition-math), [`CHI-2014`](../docs/REFERENCES.md#3-cognitive-load-scaffolding-self-explanation--interleaving)
-- **Implementation:** [server.py](../src/desira/server.py), [web_ui.py](../src/desira/web_ui.py), [gate.py](../src/desira/gate.py), [quiz-guidelines.md](../plugin/antigravity/skills/desira/references/quiz-guidelines.md)
+- **Implementation:** [server.py](../src/my_ai_teacher/server.py), [web_ui.py](../src/my_ai_teacher/web_ui.py), [gate.py](../src/my_ai_teacher/gate.py), [quiz-guidelines.md](../plugin/antigravity/skills/my-ai-teacher/references/quiz-guidelines.md)
 - **Automated Tests:** [test_db_and_gate.py](../tests/test_db_and_gate.py), [test_server.py](../tests/test_server.py)
 
 ---

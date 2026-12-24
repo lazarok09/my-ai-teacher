@@ -1,6 +1,6 @@
-# DESIRA Design System — *Obsidian Studio* & *Alabaster Studio*
+# My AI Teacher Design System — *Obsidian Studio* & *Alabaster Studio*
 
-Design system minimalista, sem dependências externas (CSS puro em `src/desira/web_ui.py`), com **detecção automática de tema do sistema (`prefers-color-scheme`)** + alternância manual instantânea via `data-theme="light|dark"` (persistida em `localStorage["desira_theme_v1"]`).
+Design system minimalista, sem dependências externas (CSS puro em `src/my_ai_teacher/web_ui.py`), com **detecção automática de tema do sistema (`prefers-color-scheme`)** + alternância manual instantânea via `data-theme="light|dark"` (persistida em `localStorage["my_ai_teacher_theme_v1"]`).
 
 ## 1. Tokens de Cor (Dark & Light)
 
@@ -48,7 +48,7 @@ Todas as áreas roláveis (`sidebar`, `lesson-pane`, `chat-messages`, `standalon
 - **Concept Rail (Sidebar):** itens clicáveis com indicador lateral ativo (`::before`), barra de progresso de maestria e pílulas de estado (`Aula ✓`, `N quiz`, estágio).
 - **Lesson Cards & Fade-Out:** separação visual clara entre *Mapa Mental*, *Exemplo Resolvido* (`code-block`), *Contraste* (`contrast-card`) e *Checagem de Autoexplicação* (`prompt-card`). Quando `auto_explain_faded == true` (≥2 acertos seguidos), o card de autoexplicação colapsa automaticamente para o estado concluído (`#lesson-self-explain-faded`) evitando *Expertise Reversal*.
 - **Selection Hover Popover (`.selection-popover`):** ao selecionar texto em qualquer aula, quiz, flashcard ou resposta do tutor, exibe um botão flutuante (`✦ Explicar no Tutor` / `✦ Ask Tutor to explain`) que preenche a caixa do chat e abre o painel do tutor automaticamente.
-- **Alternância Instantânea EN / PT-BR (`localStorage["desira_lang_v1"]`):** botão `PT-BR` / `EN` na barra superior traduz toda a interface (navegação, mapa, aulas, quiz, feedback refutacional, FSRS, chat e popover de layout) e envia `lang` para `/api/chat` e `/api/lesson/generate`.
+- **Alternância Instantânea EN / PT-BR (`localStorage["my_ai_teacher_lang_v1"]`):** botão `PT-BR` / `EN` na barra superior traduz toda a interface (navegação, mapa, aulas, quiz, feedback refutacional, FSRS, chat e popover de layout) e envia `lang` para `/api/chat` e `/api/lesson/generate`.
 - **Tutor Chat Stream:** bolhas distintas para aluno e tutor, renderização segura de blocos de código via `textContent` (zero `innerHTML` inseguro), pílulas de confiança (*Chute / Dúvida / Certeza*) e atalho `/example`.
 - **Refutational Quiz:** opções com badge de letra (`A/B/C`), seleção obrigatória de confiança pré-gabarito e cards semânticos de feedback imediato (`ok`, `warn`, `bad`).
 - **Syntax Highlighting Zero-Dependência (Dracula / Leitura / IDEs Claras / P&B):** tokenizador DOM seguro (`textContent` apenas) aplicado ao *Exemplo Resolvido* e aos blocos de código do chat, com seletor de linguagem (`Auto`, `TSX / JS`, `Python`, `SQL`, `HTML / CSS`, `JSON`, `Bash`, `Texto puro`), botão `Copiar` e seletor de tema do bloco:
@@ -60,7 +60,7 @@ Todas as áreas roláveis (`sidebar`, `lesson-pane`, `chat-messages`, `standalon
 
 ## 5. Layout Responsivo, Painéis Colapsáveis e Controles de Largura
 
-- **Tokens ajustáveis pelo usuário (salvos em `localStorage["desira_layout_v1"]`):**
+- **Tokens ajustáveis pelo usuário (salvos em `localStorage["my_ai_teacher_layout_v1"]`):**
   - `--content-max-w`: presets `760px`, `920px` (padrão), `1180px`, `1440px` e `100%` (aplicados à área central `.lesson-inner` e às views standalone `.standalone`).
   - `--sidebar-w`: `200px`–`460px` (padrão `280px`), ajustável via slider ou divisória arrastável (`.resize-handle[data-resize="sidebar"]`).
   - `--chat-w`: `280px`–`680px` (padrão `390px`), ajustável via slider ou divisória arrastável (`.resize-handle[data-resize="chat"]`).

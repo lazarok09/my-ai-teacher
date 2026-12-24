@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Self-sufficient, idempotent installer for desira across AI harnesses:
-#   antigravity  -> ~/.gemini/config/plugins/desira
-#   agents       -> ~/.agents/skills/desira   (Codex / OpenCode / Gemini CLI / shared)
-#   claude       -> ~/.claude/skills/desira   (Claude Code)
-#   cursor       -> ~/.cursor/skills/desira   (Cursor)
-#   cli          -> ~/.local/bin/desira       (always installed for all targets)
+# Self-sufficient, idempotent installer for my-ai-teacher across AI harnesses:
+#   antigravity  -> ~/.gemini/config/plugins/my-ai-teacher
+#   agents       -> ~/.agents/skills/my-ai-teacher   (Codex / OpenCode / Gemini CLI / shared)
+#   claude       -> ~/.claude/skills/my-ai-teacher   (Claude Code)
+#   cursor       -> ~/.cursor/skills/my-ai-teacher   (Cursor)
+#   cli          -> ~/.local/bin/my-ai-teacher       (always installed for all targets)
 #   all          -> installs CLI + all harness integrations
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_SRC="${REPO_ROOT}/plugin/antigravity"
-SKILL_SRC="${PLUGIN_SRC}/skills/desira"
-CLI_SRC="${SKILL_SRC}/scripts/desira"
+SKILL_SRC="${PLUGIN_SRC}/skills/my-ai-teacher"
+CLI_SRC="${SKILL_SRC}/scripts/my-ai-teacher"
 
 TARGET="antigravity"
 TARGET_HOME="${HOME}"
@@ -27,7 +27,7 @@ Options:
   --target <name>   Harness target: antigravity | agents | claude | cursor | cli | all
                     (default: antigravity)
   --home <dir>      Override home directory (default: $HOME)
-  --uninstall       Remove desira symlinks (preserves SQLite study DB!)
+  --uninstall       Remove my-ai-teacher symlinks (preserves SQLite study DB!)
   --dry-run         Print actions without making changes
   -h, --help        Show this help message
 EOF
@@ -104,12 +104,12 @@ unlink_if_symlink() {
 }
 
 if [[ "${UNINSTALL}" -eq 1 ]]; then
-  unlink_if_symlink "${TARGET_HOME}/.local/bin/desira"
-  unlink_if_symlink "${TARGET_HOME}/.gemini/config/plugins/desira"
-  unlink_if_symlink "${TARGET_HOME}/.agents/skills/desira"
-  unlink_if_symlink "${TARGET_HOME}/.claude/skills/desira"
-  unlink_if_symlink "${TARGET_HOME}/.cursor/skills/desira"
-  echo "Uninstall complete. Study database preserved at ${TARGET_HOME}/.local/share/desira/tutor.db"
+  unlink_if_symlink "${TARGET_HOME}/.local/bin/my-ai-teacher"
+  unlink_if_symlink "${TARGET_HOME}/.gemini/config/plugins/my-ai-teacher"
+  unlink_if_symlink "${TARGET_HOME}/.agents/skills/my-ai-teacher"
+  unlink_if_symlink "${TARGET_HOME}/.claude/skills/my-ai-teacher"
+  unlink_if_symlink "${TARGET_HOME}/.cursor/skills/my-ai-teacher"
+  echo "Uninstall complete. Study database preserved at ${TARGET_HOME}/.local/share/my-ai-teacher/tutor.db"
   exit 0
 fi
 
@@ -120,28 +120,28 @@ if [[ "${DRY_RUN}" -eq 0 ]]; then
 fi
 
 # Always install CLI wrapper
-link_path "${CLI_SRC}" "${TARGET_HOME}/.local/bin/desira"
+link_path "${CLI_SRC}" "${TARGET_HOME}/.local/bin/my-ai-teacher"
 
 if [[ "${TARGET}" == "antigravity" || "${TARGET}" == "all" ]]; then
-  link_path "${PLUGIN_SRC}" "${TARGET_HOME}/.gemini/config/plugins/desira"
+  link_path "${PLUGIN_SRC}" "${TARGET_HOME}/.gemini/config/plugins/my-ai-teacher"
 fi
 
 if [[ "${TARGET}" == "agents" || "${TARGET}" == "all" ]]; then
-  link_path "${SKILL_SRC}" "${TARGET_HOME}/.agents/skills/desira"
+  link_path "${SKILL_SRC}" "${TARGET_HOME}/.agents/skills/my-ai-teacher"
 fi
 
 if [[ "${TARGET}" == "claude" || "${TARGET}" == "all" ]]; then
-  link_path "${SKILL_SRC}" "${TARGET_HOME}/.claude/skills/desira"
+  link_path "${SKILL_SRC}" "${TARGET_HOME}/.claude/skills/my-ai-teacher"
 fi
 
 if [[ "${TARGET}" == "cursor" || "${TARGET}" == "all" ]]; then
-  link_path "${SKILL_SRC}" "${TARGET_HOME}/.cursor/skills/desira"
+  link_path "${SKILL_SRC}" "${TARGET_HOME}/.cursor/skills/my-ai-teacher"
 fi
 
 # Bootstrap SQLite DB and verify CLI works from outside the repo
 if [[ "${DRY_RUN}" -eq 0 ]]; then
-  HOME="${TARGET_HOME}" "${TARGET_HOME}/.local/bin/desira" status >/dev/null
-  echo "SQLite DB ready at ${TARGET_HOME}/.local/share/desira/tutor.db"
+  HOME="${TARGET_HOME}" "${TARGET_HOME}/.local/bin/my-ai-teacher" status >/dev/null
+  echo "SQLite DB ready at ${TARGET_HOME}/.local/share/my-ai-teacher/tutor.db"
 fi
 
 echo "Done! Ensure '${TARGET_HOME}/.local/bin' is on your PATH."

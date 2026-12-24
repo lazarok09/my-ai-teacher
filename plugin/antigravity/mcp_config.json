@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "desira": {
-      "command": "desira",
+    "my-ai-teacher": {
+      "command": "my-ai-teacher",
       "args": ["mcp"]
     }
   }

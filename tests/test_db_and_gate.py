@@ -3,9 +3,9 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from desira.db import TutorDB
-from desira.fsrs import Rating
-from desira.gate import (
+from my_ai_teacher.db import TutorDB
+from my_ai_teacher.fsrs import Rating
+from my_ai_teacher.gate import (
     ValidationError,
     validate_concept_promotion,
     validate_dag,
